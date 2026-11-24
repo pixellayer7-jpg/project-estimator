@@ -118,11 +118,12 @@ export async function listQuotesRecent(
   limit = 20,
   options = {}
 ) {
-  const { signal, offset = 0, status } = options
+  const { signal, offset = 0, status, q } = options
   const params = new URLSearchParams()
   params.set('limit', String(limit))
   if (offset) params.set('offset', String(offset))
   if (status) params.set('status', String(status))
+  if (q) params.set('q', String(q))
   const url = `${baseUrl}/api/v1/quotes?${params}`
   const headers = { Accept: 'application/json' }
   if (token) headers.Authorization = `Bearer ${token}`
@@ -217,11 +218,12 @@ export async function listLeadsRecent(
   limit = 50,
   options = {}
 ) {
-  const { signal, offset = 0, status } = options
+  const { signal, offset = 0, status, q } = options
   const params = new URLSearchParams()
   params.set('limit', String(limit))
   if (offset) params.set('offset', String(offset))
   if (status) params.set('status', String(status))
+  if (q) params.set('q', String(q))
   const url = `${baseUrl}/api/v1/leads?${params}`
   const headers = { Accept: 'application/json' }
   if (token) headers.Authorization = `Bearer ${token}`

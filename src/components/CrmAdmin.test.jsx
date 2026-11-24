@@ -75,6 +75,40 @@ describe('CrmAdmin', () => {
     expect(screen.getByText('Alex Chen')).toBeInTheDocument()
   })
 
+  it('filters demo leads and quotes with the search box', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', '')
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(screen.getByRole('tab', { name: /Leads/i }))
+    expect(screen.getByText('Alex Chen')).toBeInTheDocument()
+    await user.type(
+      screen.getByRole('searchbox', {
+        name: /Search name, email, or quoteRef/i,
+      }),
+      'nobody-match-xyz'
+    )
+    expect(screen.getByText('No leads yet.')).toBeInTheDocument()
+    await user.clear(
+      screen.getByRole('searchbox', {
+        name: /Search name, email, or quoteRef/i,
+      })
+    )
+    await user.type(
+      screen.getByRole('searchbox', {
+        name: /Search name, email, or quoteRef/i,
+      }),
+      'Alex'
+    )
+    expect(screen.getByText('Alex Chen')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: /Quotes/i }))
+    const quoteSearch = screen.getByRole('searchbox', {
+      name: /Search quoteRef or id/i,
+    })
+    await user.type(quoteSearch, 'zzzz-no-quote')
+    expect(screen.getByText('No quotes yet.')).toBeInTheDocument()
+  })
+
   it('loads demo data when switching from live mode', async () => {
     vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
     const user = userEvent.setup()

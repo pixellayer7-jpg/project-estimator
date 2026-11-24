@@ -4,6 +4,20 @@
  */
 export const changelogEntries = [
   {
+    version: '2.7.20',
+    date: '2026-11-24',
+    titleEn: 'CRM search box for quotes and leads',
+    titleZh: 'CRM 报价/线索搜索框',
+    highlightsEn: [
+      'Quotes: search by quoteRef or id; leads: name, email, or quoteRef',
+      'Live API uses estimator-api `q`; demo mode filters locally',
+    ],
+    highlightsZh: [
+      '报价：按 quoteRef 或 id 搜索；线索：姓名、邮箱或 quoteRef',
+      '线上 API 使用 estimator-api 的 `q`；演示模式本地筛选',
+    ],
+  },
+  {
     version: '2.7.19',
     date: '2026-11-17',
     titleEn: 'CRM list status filter and pagination',

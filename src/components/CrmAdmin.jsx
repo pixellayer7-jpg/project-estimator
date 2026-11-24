@@ -41,10 +41,27 @@ function errorMessage(e) {
   return e instanceof Error ? e.message : String(e)
 }
 
-function pageRows(rows, status, offset, limit, fallbackStatus) {
+function matchesQuoteSearch(row, needle) {
+  const id = String(row?.id || '').toLowerCase()
+  const ref = String(row?.quoteRef || '').toLowerCase()
+  return id.includes(needle) || ref.includes(needle)
+}
+
+function matchesLeadSearch(row, needle) {
+  const name = String(row?.name || '').toLowerCase()
+  const email = String(row?.email || '').toLowerCase()
+  const ref = String(row?.quoteRef || '').toLowerCase()
+  return name.includes(needle) || email.includes(needle) || ref.includes(needle)
+}
+
+function pageRows(rows, status, offset, limit, fallbackStatus, q, matchFn) {
   let filtered = Array.isArray(rows) ? rows : []
   if (status) {
     filtered = filtered.filter((r) => (r.status || fallbackStatus) === status)
+  }
+  const needle = typeof q === 'string' ? q.trim().toLowerCase() : ''
+  if (needle && matchFn) {
+    filtered = filtered.filter((r) => matchFn(r, needle))
   }
   return {
     items: filtered.slice(offset, offset + limit),
@@ -79,6 +96,8 @@ export default function CrmAdmin({ lang }) {
   const [tab, setTab] = useState('stats')
   const [quoteStatus, setQuoteStatus] = useState('')
   const [leadStatus, setLeadStatus] = useState('')
+  const [quoteQ, setQuoteQ] = useState('')
+  const [leadQ, setLeadQ] = useState('')
   const [quoteOffset, setQuoteOffset] = useState(0)
   const [leadOffset, setLeadOffset] = useState(0)
   const [quoteTotal, setQuoteTotal] = useState(
@@ -91,12 +110,28 @@ export default function CrmAdmin({ lang }) {
 
   const [quotes, setQuotes] = useState(() =>
     initialDemo
-      ? pageRows(initialDemo.quotes, '', 0, PAGE_SIZE, 'draft').items
+      ? pageRows(
+          initialDemo.quotes,
+          '',
+          0,
+          PAGE_SIZE,
+          'draft',
+          '',
+          matchesQuoteSearch
+        ).items
       : []
   )
   const [leads, setLeads] = useState(() =>
     initialDemo
-      ? pageRows(initialDemo.leads, '', 0, PAGE_SIZE, 'new').items
+      ? pageRows(
+          initialDemo.leads,
+          '',
+          0,
+          PAGE_SIZE,
+          'new',
+          '',
+          matchesLeadSearch
+        ).items
       : []
   )
   const [joinLeads, setJoinLeads] = useState(initialDemo?.leads ?? [])
@@ -133,6 +168,9 @@ export default function CrmAdmin({ lang }) {
         emptyLeads: 'No leads yet.',
         status: 'Status',
         filterAll: 'All statuses',
+        search: 'Search',
+        searchQuotes: 'Search quoteRef or id',
+        searchLeads: 'Search name, email, or quoteRef',
         prevPage: 'Previous',
         nextPage: 'Next',
         pageOf: (from, to, total) =>
@@ -183,6 +221,9 @@ export default function CrmAdmin({ lang }) {
         emptyLeads: '暂无线索。',
         status: '状态',
         filterAll: '全部状态',
+        search: '搜索',
+        searchQuotes: '搜索 quoteRef 或 id',
+        searchLeads: '搜索姓名、邮箱或 quoteRef',
         prevPage: '上一页',
         nextPage: '下一页',
         pageOf: (from, to, total) =>
@@ -215,8 +256,10 @@ export default function CrmAdmin({ lang }) {
     (state, overrides = {}) => {
       const nextQuoteStatus = overrides.quoteStatus ?? quoteStatus
       const nextQuoteOffset = overrides.quoteOffset ?? quoteOffset
+      const nextQuoteQ = overrides.quoteQ ?? quoteQ
       const nextLeadStatus = overrides.leadStatus ?? leadStatus
       const nextLeadOffset = overrides.leadOffset ?? leadOffset
+      const nextLeadQ = overrides.leadQ ?? leadQ
       demoFullRef.current = state
       setStats(demoStatsFromState(state))
       setJoinLeads(state.leads)
@@ -225,14 +268,18 @@ export default function CrmAdmin({ lang }) {
         nextQuoteStatus,
         nextQuoteOffset,
         PAGE_SIZE,
-        'draft'
+        'draft',
+        nextQuoteQ,
+        matchesQuoteSearch
       )
       const l = pageRows(
         state.leads,
         nextLeadStatus,
         nextLeadOffset,
         PAGE_SIZE,
-        'new'
+        'new',
+        nextLeadQ,
+        matchesLeadSearch
       )
       setQuotes(q.items)
       setLeads(l.items)
@@ -240,7 +287,7 @@ export default function CrmAdmin({ lang }) {
       setLeadTotal(l.total)
       setError('')
     },
-    [quoteStatus, quoteOffset, leadStatus, leadOffset]
+    [quoteStatus, quoteOffset, quoteQ, leadStatus, leadOffset, leadQ]
   )
 
   const refreshDemo = useCallback(() => {
@@ -256,12 +303,14 @@ export default function CrmAdmin({ lang }) {
         ? listQuotesRecent(apiBase, tok, PAGE_SIZE, {
             offset: quoteOffset,
             status: quoteStatus || undefined,
+            q: quoteQ.trim() || undefined,
           })
         : Promise.resolve(empty),
       tok
         ? listLeadsRecent(apiBase, tok, PAGE_SIZE, {
             offset: leadOffset,
             status: leadStatus || undefined,
+            q: leadQ.trim() || undefined,
           })
         : Promise.resolve(empty),
       tok ? listLeadsRecent(apiBase, tok, 100) : Promise.resolve(empty),
@@ -274,7 +323,16 @@ export default function CrmAdmin({ lang }) {
       quoteTotal: Number(quotesData.total) || 0,
       leadTotal: Number(leadsData.total) || 0,
     }
-  }, [apiBase, token, quoteOffset, quoteStatus, leadOffset, leadStatus])
+  }, [
+    apiBase,
+    token,
+    quoteOffset,
+    quoteStatus,
+    quoteQ,
+    leadOffset,
+    leadStatus,
+    leadQ,
+  ])
 
   const applyLive = useCallback((data) => {
     setStats(data.stats)
@@ -301,7 +359,7 @@ export default function CrmAdmin({ lang }) {
 
   const liveKey =
     !useDemo && apiBase && token
-      ? `${apiBase}\n${token}\n${quoteStatus}\n${quoteOffset}\n${leadStatus}\n${leadOffset}`
+      ? `${apiBase}\n${token}\n${quoteStatus}\n${quoteOffset}\n${quoteQ}\n${leadStatus}\n${leadOffset}\n${leadQ}`
       : null
   const [liveLoadedKey, setLiveLoadedKey] = useState(null)
   const busy = loading || (liveKey !== null && liveLoadedKey !== liveKey)
@@ -387,6 +445,28 @@ export default function CrmAdmin({ lang }) {
     if (useDemo) {
       applyDemoState(loadCrmDemoState(), {
         leadStatus: next,
+        leadOffset: 0,
+      })
+    }
+  }
+
+  function handleQuoteSearchChange(next) {
+    setQuoteQ(next)
+    setQuoteOffset(0)
+    if (useDemo) {
+      applyDemoState(loadCrmDemoState(), {
+        quoteQ: next,
+        quoteOffset: 0,
+      })
+    }
+  }
+
+  function handleLeadSearchChange(next) {
+    setLeadQ(next)
+    setLeadOffset(0)
+    if (useDemo) {
+      applyDemoState(loadCrmDemoState(), {
+        leadQ: next,
         leadOffset: 0,
       })
     }
@@ -676,6 +756,16 @@ export default function CrmAdmin({ lang }) {
                   ))}
                 </select>
               </label>
+              <label className="crm-admin-filter crm-admin-search">
+                <span>{t.search}</span>
+                <input
+                  type="search"
+                  value={quoteQ}
+                  onChange={(e) => handleQuoteSearchChange(e.target.value)}
+                  placeholder={t.searchQuotes}
+                  aria-label={t.searchQuotes}
+                />
+              </label>
               <div className="crm-admin-pager">
                 <span>
                   {t.pageOf(
@@ -837,6 +927,16 @@ export default function CrmAdmin({ lang }) {
                     </option>
                   ))}
                 </select>
+              </label>
+              <label className="crm-admin-filter crm-admin-search">
+                <span>{t.search}</span>
+                <input
+                  type="search"
+                  value={leadQ}
+                  onChange={(e) => handleLeadSearchChange(e.target.value)}
+                  placeholder={t.searchLeads}
+                  aria-label={t.searchLeads}
+                />
               </label>
               <div className="crm-admin-pager">
                 <span>

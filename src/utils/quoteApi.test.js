@@ -169,9 +169,22 @@ describe('quoteApi CRM endpoints', () => {
       method: 'GET',
     },
     {
+      name: 'listQuotesRecent with q',
+      call: (token) => listQuotesRecent(BASE, token, 5, { q: 'Ada' }),
+      url: `${BASE}/api/v1/quotes?limit=5&q=Ada`,
+      method: 'GET',
+    },
+    {
       name: 'listLeadsRecent',
       call: (token) => listLeadsRecent(BASE, token),
       url: `${BASE}/api/v1/leads?limit=50`,
+      method: 'GET',
+    },
+    {
+      name: 'listLeadsRecent with q',
+      call: (token) =>
+        listLeadsRecent(BASE, token, 20, { q: 'ada@example.com' }),
+      url: `${BASE}/api/v1/leads?limit=20&q=ada%40example.com`,
       method: 'GET',
     },
     {

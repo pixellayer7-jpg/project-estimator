@@ -945,6 +945,17 @@ input:focus-visible {
   min-width: 8rem;
 }
 
+.crm-admin-search input[type='search'] {
+  min-width: 12rem;
+  max-width: 18rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--border, #c8c8c8);
+  border-radius: 0.35rem;
+  background: var(--surface, #fff);
+  color: inherit;
+  font: inherit;
+}
+
 .crm-admin-pager {
   display: inline-flex;
   flex-wrap: wrap;
