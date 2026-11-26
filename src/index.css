@@ -956,6 +956,21 @@ input:focus-visible {
   font: inherit;
 }
 
+.crm-admin-notes {
+  display: block;
+  width: 100%;
+  min-width: 10rem;
+  max-width: 16rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.45rem;
+  border: 1px solid var(--border, #c8c8c8);
+  border-radius: 0.35rem;
+  background: var(--surface, #fff);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
 .crm-admin-pager {
   display: inline-flex;
   flex-wrap: wrap;

@@ -4,6 +4,20 @@
  */
 export const changelogEntries = [
   {
+    version: '2.7.21',
+    date: '2026-11-26',
+    titleEn: 'CRM inline notes on quotes and leads',
+    titleZh: 'CRM 报价/线索行内备注',
+    highlightsEn: [
+      'Notes column: edit on blur; live API PATCHes `notes`, demo mode saves locally',
+      'Pairs with estimator-api v2.6.0 notes field',
+    ],
+    highlightsZh: [
+      '备注列：失焦保存；线上 API PATCH `notes`，演示模式本地持久化',
+      '对接 estimator-api v2.6.0 的 notes 字段',
+    ],
+  },
+  {
     version: '2.7.20',
     date: '2026-11-24',
     titleEn: 'CRM search box for quotes and leads',

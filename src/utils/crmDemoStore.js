@@ -46,8 +46,26 @@ export function patchDemoQuoteStatus(state, id, status) {
   return next
 }
 
+export function patchDemoQuoteNotes(state, id, notes) {
+  const quotes = state.quotes.map((q) =>
+    q.id === id ? { ...q, notes: notes || null } : q
+  )
+  const next = { quotes, leads: state.leads }
+  saveCrmDemoState(next)
+  return next
+}
+
 export function patchDemoLeadStatus(state, id, status) {
   const leads = state.leads.map((l) => (l.id === id ? { ...l, status } : l))
+  const next = { quotes: state.quotes, leads }
+  saveCrmDemoState(next)
+  return next
+}
+
+export function patchDemoLeadNotes(state, id, notes) {
+  const leads = state.leads.map((l) =>
+    l.id === id ? { ...l, notes: notes || null } : l
+  )
   const next = { quotes: state.quotes, leads }
   saveCrmDemoState(next)
   return next

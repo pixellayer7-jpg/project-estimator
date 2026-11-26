@@ -4,7 +4,9 @@ import {
   loadCrmDemoState,
   saveCrmDemoState,
   patchDemoQuoteStatus,
+  patchDemoQuoteNotes,
   patchDemoLeadStatus,
+  patchDemoLeadNotes,
   resetCrmDemoState,
   demoStatsFromState,
   CRM_DEMO_STORAGE_KEY,
@@ -48,6 +50,21 @@ describe('crmDemoStore', () => {
     expect(reloaded.quotes.find((q) => q.id === target.id)?.status).toBe(
       'accepted'
     )
+  })
+
+  it('persists quote and lead notes', () => {
+    const initial = loadCrmDemoState()
+    const quote = initial.quotes[0]
+    const lead = initial.leads[0]
+    patchDemoQuoteNotes(initial, quote.id, 'Ship Friday')
+    const afterQuote = loadCrmDemoState()
+    expect(afterQuote.quotes.find((q) => q.id === quote.id)?.notes).toBe(
+      'Ship Friday'
+    )
+    patchDemoLeadNotes(afterQuote, lead.id, '')
+    expect(
+      loadCrmDemoState().leads.find((l) => l.id === lead.id)?.notes
+    ).toBeNull()
   })
 
   it('reset restores seed statuses', () => {

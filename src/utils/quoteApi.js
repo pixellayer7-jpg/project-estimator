@@ -145,13 +145,7 @@ export async function listQuotesRecent(
   return json
 }
 
-export async function patchQuoteStatus(
-  baseUrl,
-  token,
-  id,
-  status,
-  options = {}
-) {
+export async function patchQuote(baseUrl, token, id, body, options = {}) {
   const { signal } = options
   if (!QUOTE_UUID_RE.test(id)) throw new Error('Invalid id')
   const url = `${baseUrl}/api/v1/quotes/${encodeURIComponent(id)}`
@@ -163,7 +157,7 @@ export async function patchQuoteStatus(
   const res = await fetch(url, {
     method: 'PATCH',
     headers,
-    body: JSON.stringify({ status }),
+    body: JSON.stringify(body),
     signal,
   })
   const text = await res.text()
@@ -181,6 +175,17 @@ export async function patchQuoteStatus(
     throw new Error(msg)
   }
   return json
+}
+
+/** @deprecated Prefer `patchQuote` — kept for callers that only change status. */
+export async function patchQuoteStatus(
+  baseUrl,
+  token,
+  id,
+  status,
+  options = {}
+) {
+  return patchQuote(baseUrl, token, id, { status }, options)
 }
 
 export async function postLead(baseUrl, body, options = {}) {
@@ -245,13 +250,7 @@ export async function listLeadsRecent(
   return json
 }
 
-export async function patchLeadStatus(
-  baseUrl,
-  token,
-  id,
-  status,
-  options = {}
-) {
+export async function patchLead(baseUrl, token, id, body, options = {}) {
   const { signal } = options
   if (!QUOTE_UUID_RE.test(id)) throw new Error('Invalid id')
   const url = `${baseUrl}/api/v1/leads/${encodeURIComponent(id)}`
@@ -263,7 +262,7 @@ export async function patchLeadStatus(
   const res = await fetch(url, {
     method: 'PATCH',
     headers,
-    body: JSON.stringify({ status }),
+    body: JSON.stringify(body),
     signal,
   })
   const text = await res.text()
@@ -281,6 +280,17 @@ export async function patchLeadStatus(
     throw new Error(msg)
   }
   return json
+}
+
+/** @deprecated Prefer `patchLead` — kept for callers that only change status. */
+export async function patchLeadStatus(
+  baseUrl,
+  token,
+  id,
+  status,
+  options = {}
+) {
+  return patchLead(baseUrl, token, id, { status }, options)
 }
 
 export async function getStats(baseUrl, options = {}) {

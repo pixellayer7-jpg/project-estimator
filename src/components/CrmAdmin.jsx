@@ -4,7 +4,9 @@ import {
   listLeadsRecent,
   listQuotesRecent,
   normalizeQuoteApiBase,
+  patchLead,
   patchLeadStatus,
+  patchQuote,
   patchQuoteStatus,
   buildCalculatorLoadUrl,
 } from '../utils/quoteApi'
@@ -26,7 +28,9 @@ import {
 import {
   demoStatsFromState,
   loadCrmDemoState,
+  patchDemoLeadNotes,
   patchDemoLeadStatus,
+  patchDemoQuoteNotes,
   patchDemoQuoteStatus,
   resetCrmDemoState,
 } from '../utils/crmDemoStore'
@@ -171,6 +175,8 @@ export default function CrmAdmin({ lang }) {
         search: 'Search',
         searchQuotes: 'Search quoteRef or id',
         searchLeads: 'Search name, email, or quoteRef',
+        notes: 'Notes',
+        notesPlaceholder: 'Add a note…',
         prevPage: 'Previous',
         nextPage: 'Next',
         pageOf: (from, to, total) =>
@@ -224,6 +230,8 @@ export default function CrmAdmin({ lang }) {
         search: '搜索',
         searchQuotes: '搜索 quoteRef 或 id',
         searchLeads: '搜索姓名、邮箱或 quoteRef',
+        notes: '备注',
+        notesPlaceholder: '添加备注…',
         prevPage: '上一页',
         nextPage: '下一页',
         pageOf: (from, to, total) =>
@@ -421,6 +429,42 @@ export default function CrmAdmin({ lang }) {
     ;(async () => {
       try {
         await patchLeadStatus(apiBase, token.trim(), id, status)
+        await refreshLive()
+      } catch (e) {
+        setError(errorMessage(e))
+      }
+    })()
+  }
+
+  function handleQuoteNotes(id, notes) {
+    const next = String(notes ?? '').trim() || null
+    if (useDemo) {
+      const full = demoFullRef.current || loadCrmDemoState()
+      applyDemoState(patchDemoQuoteNotes(full, id, next))
+      return
+    }
+    if (!apiBase || !token) return
+    ;(async () => {
+      try {
+        await patchQuote(apiBase, token.trim(), id, { notes: next })
+        await refreshLive()
+      } catch (e) {
+        setError(errorMessage(e))
+      }
+    })()
+  }
+
+  function handleLeadNotes(id, notes) {
+    const next = String(notes ?? '').trim() || null
+    if (useDemo) {
+      const full = demoFullRef.current || loadCrmDemoState()
+      applyDemoState(patchDemoLeadNotes(full, id, next))
+      return
+    }
+    if (!apiBase || !token) return
+    ;(async () => {
+      try {
+        await patchLead(apiBase, token.trim(), id, { notes: next })
         await refreshLive()
       } catch (e) {
         setError(errorMessage(e))
@@ -832,6 +876,7 @@ export default function CrmAdmin({ lang }) {
                       <th>{t.range}</th>
                       <th>{t.linked}</th>
                       <th>{t.status}</th>
+                      <th>{t.notes}</th>
                       <th>{t.openCalc}</th>
                     </tr>
                   </thead>
@@ -866,6 +911,23 @@ export default function CrmAdmin({ lang }) {
                               </option>
                             ))}
                           </select>
+                        </td>
+                        <td>
+                          <textarea
+                            className="crm-admin-notes"
+                            key={`${row.id}-notes-${row.notes || ''}`}
+                            defaultValue={row.notes || ''}
+                            placeholder={t.notesPlaceholder}
+                            rows={2}
+                            aria-label={`${t.notes} ${row.id}`}
+                            onBlur={(e) => {
+                              const next = e.target.value.trim() || null
+                              const prev = row.notes || null
+                              if (next !== prev) {
+                                handleQuoteNotes(row.id, next)
+                              }
+                            }}
+                          />
                         </td>
                         <td>
                           <a
@@ -1004,6 +1066,7 @@ export default function CrmAdmin({ lang }) {
                       <th>{t.email}</th>
                       <th>{t.source}</th>
                       <th>{t.status}</th>
+                      <th>{t.notes}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1036,6 +1099,23 @@ export default function CrmAdmin({ lang }) {
                               </option>
                             ))}
                           </select>
+                        </td>
+                        <td>
+                          <textarea
+                            className="crm-admin-notes"
+                            key={`${row.id}-notes-${row.notes || ''}`}
+                            defaultValue={row.notes || ''}
+                            placeholder={t.notesPlaceholder}
+                            rows={2}
+                            aria-label={`${t.notes} ${row.id}`}
+                            onBlur={(e) => {
+                              const next = e.target.value.trim() || null
+                              const prev = row.notes || null
+                              if (next !== prev) {
+                                handleLeadNotes(row.id, next)
+                              }
+                            }}
+                          />
                         </td>
                       </tr>
                     ))}

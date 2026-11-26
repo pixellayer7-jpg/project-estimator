@@ -75,6 +75,20 @@ describe('CrmAdmin', () => {
     expect(screen.getByText('Alex Chen')).toBeInTheDocument()
   })
 
+  it('edits demo quote notes inline on blur', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', '')
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(screen.getByRole('tab', { name: /Quotes/i }))
+    const notes = screen.getByRole('textbox', {
+      name: /Notes a1111111-1111-4111-8111-111111111111/i,
+    })
+    await user.clear(notes)
+    await user.type(notes, 'New follow-up note')
+    await user.tab()
+    expect(notes).toHaveValue('New follow-up note')
+  })
+
   it('filters demo leads and quotes with the search box', async () => {
     vi.stubEnv('VITE_QUOTE_API_URL', '')
     const user = userEvent.setup()
