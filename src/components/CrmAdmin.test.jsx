@@ -8,7 +8,7 @@ import {
   PORTAL_ACCEPT_KEY,
 } from '../utils/portalAcceptStore'
 import { saveQuoteRef } from '../utils/storage'
-import { downloadCsv, downloadJson } from '../utils/exportCrm'
+import { downloadBlob, downloadCsv, downloadJson } from '../utils/exportCrm'
 import {
   downloadEngagementJson,
   downloadEngagementMarkdown,
@@ -17,6 +17,7 @@ import {
 vi.mock('../utils/exportCrm', () => ({
   downloadJson: vi.fn(),
   downloadCsv: vi.fn(),
+  downloadBlob: vi.fn(),
 }))
 
 vi.mock('../utils/engagementRecord', async () => {
@@ -256,6 +257,52 @@ describe('CrmAdmin', () => {
     expect(methods).toContain('PATCH')
   })
 
+  it('live export downloads from the API export endpoint', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    sessionStorage.setItem('pixellayer-admin-token', 'secret')
+    const quote = {
+      id: 'a1111111-1111-4111-8111-111111111111',
+      createdAt: '2026-10-01T00:00:00.000Z',
+      projectType: 'landing',
+      min: 100,
+      max: 200,
+      status: 'draft',
+    }
+    const blob = new Blob(['[]'], { type: 'application/json' })
+    globalThis.fetch = vi.fn(async (url) => {
+      const path = String(url)
+      if (path.includes('/export/')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: {
+            get: () => 'attachment; filename="pixelayer-quotes-live.json"',
+          },
+          blob: async () => blob,
+        }
+      }
+      const body = path.includes('/leads')
+        ? { items: [], total: 0 }
+        : path.includes('/quotes')
+          ? { items: [quote], total: 1 }
+          : { totalQuotes: 1, totalLeads: 0, quotesByStatus: { draft: 1 } }
+      return { ok: true, status: 200, text: async () => JSON.stringify(body) }
+    })
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(await screen.findByRole('tab', { name: 'Quotes' }))
+    await user.click(screen.getByRole('button', { name: 'Export JSON' }))
+    expect(downloadBlob).toHaveBeenCalledWith(
+      'pixelayer-quotes-live.json',
+      blob
+    )
+    expect(
+      globalThis.fetch.mock.calls.some((call) =>
+        String(call[0]).includes('/api/v1/export/quotes')
+      )
+    ).toBe(true)
+  })
+
   it('maps an unauthorized live response to the token hint', async () => {
     vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
     sessionStorage.setItem('pixellayer-admin-token', 'nope')
@@ -435,13 +482,42 @@ describe('CrmAdmin', () => {
     render(<CrmAdmin lang="en" />)
     await user.click(await screen.findByRole('tab', { name: 'Leads' }))
     expect(await screen.findByText('Casey')).toBeInTheDocument()
+    const exportBlob = new Blob(['name\nCasey'], { type: 'text/csv' })
+    globalThis.fetch.mockImplementation(async (url, init) => {
+      if (init?.method === 'PATCH') {
+        return { ok: true, status: 200, text: async () => '{}' }
+      }
+      const path = String(url)
+      if (path.includes('/export/')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: {
+            get: () => 'attachment; filename="pixelayer-leads-live.csv"',
+          },
+          blob: async () => exportBlob,
+        }
+      }
+      const body = path.includes('/leads')
+        ? { items: [lead] }
+        : path.includes('/quotes')
+          ? { items: [quote] }
+          : { totalQuotes: 1, totalLeads: 1, quotesByStatus: { draft: 1 } }
+      return { ok: true, status: 200, text: async () => JSON.stringify(body) }
+    })
+    await user.click(screen.getByRole('button', { name: 'Export CSV' }))
+    expect(downloadBlob).toHaveBeenCalledWith(
+      'pixelayer-leads-live.csv',
+      exportBlob
+    )
+
+    await user.clear(screen.getByLabelText('Bearer token'))
+    downloadCsv.mockClear()
     await user.click(screen.getByRole('button', { name: 'Export CSV' }))
     expect(downloadCsv).toHaveBeenCalledWith(
       'pixelayer-leads.csv',
       expect.any(Array)
     )
-
-    await user.clear(screen.getByLabelText('Bearer token'))
     const before = globalThis.fetch.mock.calls.length
     await user.click(screen.getByRole('tab', { name: 'Quotes' }))
     await user.selectOptions(

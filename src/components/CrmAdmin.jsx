@@ -9,10 +9,11 @@ import {
   patchQuote,
   patchQuoteStatus,
   buildCalculatorLoadUrl,
+  exportCrmResource,
 } from '../utils/quoteApi'
 import { ESTIMATOR_URL } from '../config/site'
 import { indexLeadsByQuoteRef, leadCountForQuote } from '../utils/crmJoin'
-import { downloadCsv, downloadJson } from '../utils/exportCrm'
+import { downloadBlob, downloadCsv, downloadJson } from '../utils/exportCrm'
 import { buildPortalQuoteUrl, buildProposalUrl } from '../utils/portalFromQuote'
 import {
   engagementStage,
@@ -532,6 +533,52 @@ export default function CrmAdmin({ lang }) {
     }
   }
 
+  function handleExport(resource, format) {
+    const localRows =
+      resource === 'quotes'
+        ? useDemo
+          ? demoFullRef.current?.quotes || quotes
+          : quotes
+        : useDemo
+          ? demoFullRef.current?.leads || leads
+          : leads
+    const saveLocal = () => {
+      if (format === 'csv') {
+        downloadCsv(`pixelayer-${resource}.csv`, localRows)
+      } else {
+        downloadJson(`pixelayer-${resource}.json`, localRows)
+      }
+    }
+    if (useDemo || !apiBase || !token.trim()) {
+      saveLocal()
+      return
+    }
+    const status =
+      resource === 'quotes' ? quoteStatus || undefined : leadStatus || undefined
+    const q =
+      resource === 'quotes'
+        ? quoteQ.trim() || undefined
+        : leadQ.trim() || undefined
+    ;(async () => {
+      setLoading(true)
+      setError('')
+      try {
+        const { blob, filename } = await exportCrmResource(
+          apiBase,
+          token.trim(),
+          resource,
+          format,
+          { status, q }
+        )
+        downloadBlob(filename, blob)
+      } catch (e) {
+        setError(errorMessage(e))
+      } finally {
+        setLoading(false)
+      }
+    })()
+  }
+
   function handleResetDemo() {
     applyDemoState(resetCrmDemoState())
   }
@@ -839,26 +886,16 @@ export default function CrmAdmin({ lang }) {
                 <button
                   type="button"
                   className="btn btn-outline"
-                  disabled={!quotes.length}
-                  onClick={() =>
-                    downloadJson(
-                      'pixelayer-quotes.json',
-                      useDemo ? demoFullRef.current?.quotes || quotes : quotes
-                    )
-                  }
+                  disabled={!quotes.length || busy}
+                  onClick={() => handleExport('quotes', 'json')}
                 >
                   {t.exportJson}
                 </button>
                 <button
                   type="button"
                   className="btn btn-outline"
-                  disabled={!quotes.length}
-                  onClick={() =>
-                    downloadCsv(
-                      'pixelayer-quotes.csv',
-                      useDemo ? demoFullRef.current?.quotes || quotes : quotes
-                    )
-                  }
+                  disabled={!quotes.length || busy}
+                  onClick={() => handleExport('quotes', 'csv')}
                 >
                   {t.exportCsv}
                 </button>
@@ -1029,26 +1066,16 @@ export default function CrmAdmin({ lang }) {
                 <button
                   type="button"
                   className="btn btn-outline"
-                  disabled={!leads.length}
-                  onClick={() =>
-                    downloadJson(
-                      'pixelayer-leads.json',
-                      useDemo ? demoFullRef.current?.leads || leads : leads
-                    )
-                  }
+                  disabled={!leads.length || busy}
+                  onClick={() => handleExport('leads', 'json')}
                 >
                   {t.exportJson}
                 </button>
                 <button
                   type="button"
                   className="btn btn-outline"
-                  disabled={!leads.length}
-                  onClick={() =>
-                    downloadCsv(
-                      'pixelayer-leads.csv',
-                      useDemo ? demoFullRef.current?.leads || leads : leads
-                    )
-                  }
+                  disabled={!leads.length || busy}
+                  onClick={() => handleExport('leads', 'csv')}
                 >
                   {t.exportCsv}
                 </button>

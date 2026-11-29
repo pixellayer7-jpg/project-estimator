@@ -4,6 +4,20 @@
  */
 export const changelogEntries = [
   {
+    version: '2.7.22',
+    date: '2026-11-28',
+    titleEn: 'CRM live export via API',
+    titleZh: 'CRM 线上导出走 API',
+    highlightsEn: [
+      'Live mode: Export JSON/CSV downloads from estimator-api `/api/v1/export/*` (filters applied)',
+      'Demo mode still exports the in-browser sample rows',
+    ],
+    highlightsZh: [
+      '线上模式：Export JSON/CSV 从 estimator-api `/api/v1/export/*` 下载（带当前筛选）',
+      '演示模式仍导出浏览器内样本行',
+    ],
+  },
+  {
     version: '2.7.21',
     date: '2026-11-26',
     titleEn: 'CRM inline notes on quotes and leads',

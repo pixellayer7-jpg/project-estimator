@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
   buildCalculatorLoadUrl,
   extractQuoteIdFromInput,
+  exportCrmResource,
   getQuoteById,
   getStats,
   listLeadsRecent,
@@ -270,5 +271,58 @@ describe('quoteApi CRM endpoints', () => {
       'Invalid id'
     )
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('exportCrmResource downloads JSON/CSV blobs with filters', async () => {
+    const blob = new Blob(['[]'], { type: 'application/json' })
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: {
+        get: (name) =>
+          name.toLowerCase() === 'content-disposition'
+            ? 'attachment; filename="pixelayer-quotes-stamp.json"'
+            : null,
+      },
+      blob: async () => blob,
+      json: async () => ({}),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(
+      exportCrmResource(BASE, 'secret', 'quotes', 'json', {
+        status: 'sent',
+        q: 'Ada',
+      })
+    ).resolves.toEqual({
+      blob,
+      filename: 'pixelayer-quotes-stamp.json',
+    })
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      `${BASE}/api/v1/export/quotes?format=json&status=sent&q=Ada`
+    )
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(
+      'Bearer secret'
+    )
+
+    await expect(exportCrmResource(BASE, '', 'leads', 'csv')).resolves.toEqual({
+      blob,
+      filename: 'pixelayer-quotes-stamp.json',
+    })
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      `${BASE}/api/v1/export/leads?format=csv`
+    )
+
+    await expect(exportCrmResource(BASE, 't', 'nope', 'json')).rejects.toThrow(
+      'Invalid resource'
+    )
+
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      json: async () => ({ error: 'Unauthorized' }),
+    })
+    await expect(
+      exportCrmResource(BASE, 'bad', 'quotes', 'json')
+    ).rejects.toThrow('Unauthorized')
   })
 })

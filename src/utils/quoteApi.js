@@ -293,6 +293,48 @@ export async function patchLeadStatus(
   return patchLead(baseUrl, token, id, { status }, options)
 }
 
+/**
+ * Download server-side export (JSON or CSV blob).
+ * @param {'quotes'|'leads'} resource
+ * @param {'json'|'csv'} format
+ */
+export async function exportCrmResource(
+  baseUrl,
+  token,
+  resource,
+  format = 'json',
+  options = {}
+) {
+  const { signal, status, q } = options
+  if (resource !== 'quotes' && resource !== 'leads') {
+    throw new Error('Invalid resource')
+  }
+  const params = new URLSearchParams()
+  params.set('format', format === 'csv' ? 'csv' : 'json')
+  if (status) params.set('status', String(status))
+  if (q) params.set('q', String(q))
+  const url = `${baseUrl}/api/v1/export/${resource}?${params}`
+  const headers = { Accept: format === 'csv' ? 'text/csv' : 'application/json' }
+  if (token) headers.Authorization = `Bearer ${token}`
+  const res = await fetch(url, { method: 'GET', headers, signal })
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`
+    try {
+      const json = await res.json()
+      if (typeof json.error === 'string' && json.error) msg = json.error
+    } catch {
+      /* ignore */
+    }
+    throw new Error(msg)
+  }
+  const blob = await res.blob()
+  const disposition = res.headers.get('content-disposition') || ''
+  const match = disposition.match(/filename="([^"]+)"/i)
+  const filename =
+    match?.[1] || `pixelayer-${resource}.${format === 'csv' ? 'csv' : 'json'}`
+  return { blob, filename }
+}
+
 export async function getStats(baseUrl, options = {}) {
   const { signal } = options
   const url = `${baseUrl}/api/v1/stats`

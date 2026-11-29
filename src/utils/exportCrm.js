@@ -37,6 +37,11 @@ function triggerDownload(filename, blob) {
   URL.revokeObjectURL(url)
 }
 
+/** Trigger browser download from an existing Blob (e.g. API export). */
+export function downloadBlob(filename, blob) {
+  triggerDownload(filename, blob)
+}
+
 export function downloadText(
   filename,
   content,

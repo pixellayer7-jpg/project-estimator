@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { downloadCsv, downloadJson, downloadText } from './exportCrm'
+import {
+  downloadBlob,
+  downloadCsv,
+  downloadJson,
+  downloadText,
+} from './exportCrm'
 
 let downloads
 
@@ -64,5 +69,12 @@ describe('exportCrm downloads', () => {
     downloadText('notes.txt', 'plain', 'text/plain')
     expect(downloads[1].download).toBe('notes.txt')
     expect(lastBlob().type).toBe('text/plain')
+  })
+
+  it('downloadBlob triggers a browser download', async () => {
+    const blob = new Blob(['x'], { type: 'text/plain' })
+    downloadBlob('export.txt', blob)
+    expect(downloads[0].download).toBe('export.txt')
+    expect(await lastBlob().text()).toBe('x')
   })
 })
