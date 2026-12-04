@@ -4,6 +4,20 @@
  */
 export const changelogEntries = [
   {
+    version: '2.7.23',
+    date: '2026-12-03',
+    titleEn: 'CRM audit log tab',
+    titleZh: 'CRM 审计日志页',
+    highlightsEn: [
+      'New Audit tab: read-only events from `GET /api/v1/audit` (action filter + pagination)',
+      'Demo mode ships sample PATCH/backup events; live mode needs admin (audit) token',
+    ],
+    highlightsZh: [
+      '新增审计页：只读对接 `GET /api/v1/audit`（按操作筛选 + 分页）',
+      '演示模式含样本 PATCH/备份事件；线上模式需管理员（audit）令牌',
+    ],
+  },
+  {
     version: '2.7.22',
     date: '2026-11-28',
     titleEn: 'CRM live export via API',

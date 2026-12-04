@@ -335,6 +335,45 @@ export async function exportCrmResource(
   return { blob, filename }
 }
 
+/**
+ * List audit events (admin / audit permission when tokens are configured).
+ * @param {string} baseUrl
+ * @param {string} token
+ * @param {number} [limit]
+ * @param {{ signal?: AbortSignal, offset?: number, action?: string }} [options]
+ */
+export async function listAuditRecent(
+  baseUrl,
+  token,
+  limit = 20,
+  options = {}
+) {
+  const { signal, offset = 0, action } = options
+  const params = new URLSearchParams()
+  params.set('limit', String(limit))
+  if (offset) params.set('offset', String(offset))
+  if (action) params.set('action', String(action))
+  const url = `${baseUrl}/api/v1/audit?${params}`
+  const headers = { Accept: 'application/json' }
+  if (token) headers.Authorization = `Bearer ${token}`
+  const res = await fetch(url, { method: 'GET', headers, signal })
+  const text = await res.text()
+  let json = {}
+  try {
+    json = text ? JSON.parse(text) : {}
+  } catch {
+    /* ignore */
+  }
+  if (!res.ok) {
+    const msg =
+      typeof json.error === 'string' && json.error
+        ? json.error
+        : `HTTP ${res.status}`
+    throw new Error(msg)
+  }
+  return json
+}
+
 export async function getStats(baseUrl, options = {}) {
   const { signal } = options
   const url = `${baseUrl}/api/v1/stats`

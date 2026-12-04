@@ -1019,6 +1019,12 @@ input:focus-visible {
   color: var(--text-muted);
 }
 
+.crm-admin-hint {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
 .crm-admin-error,
 .quote-admin-error {
   color: #f87171;

@@ -155,6 +155,514 @@ describe('CrmAdmin', () => {
     expect(screen.getByRole('tab', { name: '线索' })).toBeInTheDocument()
   })
 
+  it('shows demo audit events with action filter', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', '')
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(screen.getByRole('tab', { name: 'Audit' }))
+    expect(
+      screen.getByText(/Read-only log of successful PATCH/)
+    ).toBeInTheDocument()
+    expect(
+      screen.getAllByRole('cell', { name: 'quote.patch' }).length
+    ).toBeGreaterThan(0)
+    expect(
+      screen.getAllByRole('cell', { name: 'lead.patch' }).length
+    ).toBeGreaterThan(0)
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Action' }),
+      'backup.download'
+    )
+    expect(
+      screen.getByRole('cell', { name: 'backup.download' })
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('cell', { name: 'quote.patch' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('pages demo quotes, leads, and audit then goes previous', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', '')
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(screen.getByRole('tab', { name: 'Quotes' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByText(/21–/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Previous' }))
+    expect(screen.getByText(/1–/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: 'Leads' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByText(/21–/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Previous' }))
+
+    await user.click(screen.getByRole('tab', { name: 'Audit' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByText(/21–/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Previous' }))
+  })
+
+  it('filters demo rows by status and edits lead notes', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', '')
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(screen.getByRole('tab', { name: 'Quotes' }))
+    const quoteFilters = screen.getAllByRole('combobox', { name: /^Status$/i })
+    await user.selectOptions(quoteFilters[0], 'accepted')
+    expect(screen.getByText('website')).toBeInTheDocument()
+    expect(screen.queryByText('dashboard')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: 'Leads' }))
+    const leadFilters = screen.getAllByRole('combobox', { name: /^Status$/i })
+    await user.selectOptions(leadFilters[0], 'qualified')
+    expect(screen.getByText('Alex Chen')).toBeInTheDocument()
+    expect(screen.queryByText('Sam Rivera')).not.toBeInTheDocument()
+    const leadNotes = screen.getByRole('textbox', {
+      name: /Notes lead-aaaa-1111-4111-8111-aaaaaaaaaaaa/i,
+    })
+    await user.clear(leadNotes)
+    await user.type(leadNotes, 'Called twice')
+    await user.tab()
+    expect(leadNotes).toHaveValue('Called twice')
+  })
+
+  it('ignores live status and notes updates when the token is cleared', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    sessionStorage.setItem('pixellayer-admin-token', 'secret')
+    const quote = {
+      id: 'a1111111-1111-4111-8111-111111111111',
+      createdAt: '2026-10-01T00:00:00.000Z',
+      projectType: 'landing',
+      min: 1,
+      max: 2,
+      status: 'draft',
+      notes: 'keep',
+    }
+    const lead = {
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      createdAt: '2026-10-02T00:00:00.000Z',
+      name: 'No Token',
+      email: 'none@example.com',
+      source: 'landing',
+      status: 'new',
+      notes: 'keep',
+    }
+    globalThis.fetch = vi.fn(async (url) => {
+      const path = String(url)
+      if (path.includes('/leads')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ items: [lead], total: 1 }),
+        }
+      }
+      if (path.includes('/quotes')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ items: [quote], total: 1 }),
+        }
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            totalQuotes: 1,
+            totalLeads: 1,
+            quotesByStatus: { draft: 1 },
+          }),
+      }
+    })
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(await screen.findByRole('tab', { name: 'Quotes' }))
+    await user.clear(screen.getByLabelText('Bearer token'))
+    const before = globalThis.fetch.mock.calls.length
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: new RegExp(`Status ${quote.id}`) }),
+      'sent'
+    )
+    const qNotes = screen.getByRole('textbox', {
+      name: new RegExp(`Notes ${quote.id}`),
+    })
+    await user.clear(qNotes)
+    await user.type(qNotes, 'should not patch')
+    await user.tab()
+    await user.click(screen.getByRole('tab', { name: 'Leads' }))
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: new RegExp(`Status ${lead.id}`) }),
+      'closed'
+    )
+    const lNotes = screen.getByRole('textbox', {
+      name: new RegExp(`Notes ${lead.id}`),
+    })
+    await user.clear(lNotes)
+    await user.type(lNotes, 'should not patch')
+    await user.tab()
+    expect(
+      globalThis.fetch.mock.calls
+        .slice(before)
+        .every((call) => call[1]?.method !== 'PATCH')
+    ).toBe(true)
+  })
+
+  it('patches live quote notes on blur', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    sessionStorage.setItem('pixellayer-admin-token', 'secret')
+    const quote = {
+      id: 'a1111111-1111-4111-8111-111111111111',
+      createdAt: '2026-10-01T00:00:00.000Z',
+      projectType: 'landing',
+      min: 1,
+      max: 2,
+      status: 'draft',
+      notes: 'old',
+    }
+    globalThis.fetch = vi.fn(async (url, init) => {
+      if (init?.method === 'PATCH') {
+        return { ok: true, status: 200, text: async () => '{}' }
+      }
+      const path = String(url)
+      const body = path.includes('/quotes')
+        ? { items: [quote], total: 1 }
+        : path.includes('/leads')
+          ? { items: [], total: 0 }
+          : { totalQuotes: 1, totalLeads: 0, quotesByStatus: { draft: 1 } }
+      return { ok: true, status: 200, text: async () => JSON.stringify(body) }
+    })
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(await screen.findByRole('tab', { name: 'Quotes' }))
+    const notes = await screen.findByRole('textbox', {
+      name: new RegExp(`Notes ${quote.id}`),
+    })
+    await user.clear(notes)
+    await user.type(notes, 'Fresh note')
+    await user.tab()
+    expect(
+      globalThis.fetch.mock.calls.some((call) => call[1]?.method === 'PATCH')
+    ).toBe(true)
+  })
+
+  it('reports failed live quote and lead note patches', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    sessionStorage.setItem('pixellayer-admin-token', 'secret')
+    const quote = {
+      id: 'a1111111-1111-4111-8111-111111111111',
+      createdAt: '2026-10-01T00:00:00.000Z',
+      projectType: 'landing',
+      min: 1,
+      max: 2,
+      status: 'draft',
+      notes: 'old',
+    }
+    const lead = {
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      createdAt: '2026-10-02T00:00:00.000Z',
+      name: 'Note Fail',
+      email: 'fail@example.com',
+      source: 'landing',
+      status: 'new',
+      notes: 'old',
+    }
+    globalThis.fetch = vi.fn(async (url, init) => {
+      if (init?.method === 'PATCH') {
+        return {
+          ok: false,
+          status: 500,
+          text: async () => JSON.stringify({ error: 'Notes locked' }),
+        }
+      }
+      const path = String(url)
+      if (path.includes('/leads')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ items: [lead], total: 1 }),
+        }
+      }
+      if (path.includes('/quotes')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ items: [quote], total: 1 }),
+        }
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            totalQuotes: 1,
+            totalLeads: 1,
+            quotesByStatus: { draft: 1 },
+          }),
+      }
+    })
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(await screen.findByRole('tab', { name: 'Quotes' }))
+    const qNotes = await screen.findByRole('textbox', {
+      name: new RegExp(`Notes ${quote.id}`),
+    })
+    await user.clear(qNotes)
+    await user.type(qNotes, 'Nope')
+    await user.tab()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Notes locked')
+    await user.click(screen.getByRole('tab', { name: 'Leads' }))
+    const lNotes = await screen.findByRole('textbox', {
+      name: new RegExp(`Notes ${lead.id}`),
+    })
+    await user.clear(lNotes)
+    await user.type(lNotes, 'Nope')
+    await user.tab()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Notes locked')
+  })
+
+  it('pages live quotes, leads, and audit lists', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    sessionStorage.setItem('pixellayer-admin-token', 'admin')
+    const quote = {
+      id: 'a1111111-1111-4111-8111-111111111111',
+      createdAt: '2026-10-01T00:00:00.000Z',
+      projectType: 'landing',
+      min: 1,
+      max: 2,
+      status: 'draft',
+    }
+    const lead = {
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      createdAt: '2026-10-02T00:00:00.000Z',
+      name: 'Paged Lead',
+      email: 'page@example.com',
+      source: 'landing',
+      status: 'new',
+    }
+    const audit = {
+      id: 'aud-page-1',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      action: 'lead.patch',
+      resourceType: 'lead',
+      resourceId: lead.id,
+      role: 'admin',
+      detail: 'manual note',
+    }
+    globalThis.fetch = vi.fn(async (url, init) => {
+      const path = String(url)
+      if (init?.method === 'PATCH') {
+        return { ok: true, status: 200, text: async () => '{}' }
+      }
+      if (path.includes('/audit')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              items: [audit],
+              total: 25,
+              limit: 20,
+              offset: 0,
+            }),
+        }
+      }
+      if (path.includes('/leads')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({ items: [lead], total: 25, limit: 20, offset: 0 }),
+        }
+      }
+      if (path.includes('/quotes')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({ items: [quote], total: 25, limit: 20, offset: 0 }),
+        }
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            totalQuotes: 25,
+            totalLeads: 25,
+            quotesByStatus: { draft: 25 },
+          }),
+      }
+    })
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(await screen.findByRole('tab', { name: 'Quotes' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(
+      globalThis.fetch.mock.calls.some((call) =>
+        String(call[0]).includes('offset=20')
+      )
+    ).toBe(true)
+
+    await user.click(screen.getByRole('tab', { name: 'Leads' }))
+    const leadNotes = await screen.findByRole('textbox', {
+      name: new RegExp(`Notes ${lead.id}`),
+    })
+    await user.clear(leadNotes)
+    await user.type(leadNotes, 'Live note')
+    await user.tab()
+    expect(
+      globalThis.fetch.mock.calls.some((call) => call[1]?.method === 'PATCH')
+    ).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+
+    await user.click(screen.getByRole('tab', { name: 'Audit' }))
+    expect(
+      await screen.findByRole('cell', { name: 'lead.patch' })
+    ).toBeInTheDocument()
+    expect(screen.getByText('manual note')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(
+      globalThis.fetch.mock.calls.some(
+        (call) =>
+          String(call[0]).includes('/audit') &&
+          String(call[0]).includes('offset=20')
+      )
+    ).toBe(true)
+  })
+
+  it('maps audit unauthorized to the token hint', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    sessionStorage.setItem('pixellayer-admin-token', 'bad')
+    globalThis.fetch = vi.fn(async (url) => {
+      const path = String(url)
+      if (path.includes('/audit')) {
+        return {
+          ok: false,
+          status: 401,
+          text: async () => JSON.stringify({ error: 'Unauthorized' }),
+        }
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            items: [],
+            total: 0,
+            totalQuotes: 0,
+            totalLeads: 0,
+            quotesByStatus: {},
+          }),
+      }
+    })
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(await screen.findByRole('tab', { name: 'Audit' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Unauthorized — check your token.'
+    )
+  })
+
+  it('applies live status and search filters without demo helpers', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    sessionStorage.setItem('pixellayer-admin-token', 'secret')
+    globalThis.fetch = vi.fn(async (url) => {
+      const path = String(url)
+      if (path.includes('/quotes')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({ items: [], total: 0, limit: 20, offset: 0 }),
+        }
+      }
+      if (path.includes('/leads')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({ items: [], total: 0, limit: 20, offset: 0 }),
+        }
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            totalQuotes: 0,
+            totalLeads: 0,
+            quotesByStatus: {},
+          }),
+      }
+    })
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(await screen.findByRole('tab', { name: 'Quotes' }))
+    await user.selectOptions(
+      screen.getAllByRole('combobox', { name: /^Status$/i })[0],
+      'sent'
+    )
+    await user.type(
+      screen.getByRole('searchbox', { name: /Search quoteRef or id/i }),
+      'abc'
+    )
+    await user.click(screen.getByRole('tab', { name: 'Leads' }))
+    await user.selectOptions(
+      screen.getAllByRole('combobox', { name: /^Status$/i })[0],
+      'new'
+    )
+    await user.type(
+      screen.getByRole('searchbox', {
+        name: /Search name, email, or quoteRef/i,
+      }),
+      'Ada'
+    )
+    expect(
+      globalThis.fetch.mock.calls.some((call) =>
+        String(call[0]).includes('status=sent')
+      )
+    ).toBe(true)
+    expect(
+      globalThis.fetch.mock.calls.some((call) =>
+        String(call[0]).includes('q=Ada')
+      )
+    ).toBe(true)
+  })
+
+  it('surfaces live export failures', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    sessionStorage.setItem('pixellayer-admin-token', 'secret')
+    const quote = {
+      id: 'a1111111-1111-4111-8111-111111111111',
+      createdAt: '2026-10-01T00:00:00.000Z',
+      projectType: 'landing',
+      min: 1,
+      max: 2,
+      status: 'draft',
+    }
+    globalThis.fetch = vi.fn(async (url) => {
+      const path = String(url)
+      if (path.includes('/export/')) {
+        return {
+          ok: false,
+          status: 500,
+          json: async () => ({ error: 'Export failed' }),
+        }
+      }
+      const body = path.includes('/quotes')
+        ? { items: [quote], total: 1 }
+        : path.includes('/leads')
+          ? { items: [], total: 0 }
+          : { totalQuotes: 1, totalLeads: 0, quotesByStatus: { draft: 1 } }
+      return { ok: true, status: 200, text: async () => JSON.stringify(body) }
+    })
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(await screen.findByRole('tab', { name: 'Quotes' }))
+    await user.click(screen.getByRole('button', { name: 'Export JSON' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Export failed')
+  })
+
   it('updates demo statuses, exports rows, and resets the seed', async () => {
     vi.stubEnv('VITE_QUOTE_API_URL', '')
     const user = userEvent.setup()
@@ -255,6 +763,78 @@ describe('CrmAdmin', () => {
     )
     const methods = globalThis.fetch.mock.calls.map((call) => call[1]?.method)
     expect(methods).toContain('PATCH')
+  })
+
+  it('loads live audit with admin token and maps forbidden', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    sessionStorage.setItem('pixellayer-admin-token', 'admin-token')
+    const event = {
+      id: 'aud-live-1',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      action: 'quote.patch',
+      resourceType: 'quote',
+      resourceId: 'a1111111-1111-4111-8111-111111111111',
+      role: 'admin',
+      detail: { status: 'sent' },
+    }
+    globalThis.fetch = vi.fn(async (url) => {
+      const path = String(url)
+      if (path.includes('/audit')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({ items: [event], total: 1, limit: 20, offset: 0 }),
+        }
+      }
+      const body = path.includes('/leads')
+        ? { items: [], total: 0 }
+        : path.includes('/quotes')
+          ? { items: [], total: 0 }
+          : { totalQuotes: 0, totalLeads: 0, quotesByStatus: {} }
+      return { ok: true, status: 200, text: async () => JSON.stringify(body) }
+    })
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(await screen.findByRole('tab', { name: 'Audit' }))
+    expect(
+      await screen.findByRole('cell', { name: 'quote.patch' })
+    ).toBeInTheDocument()
+    expect(
+      globalThis.fetch.mock.calls.some((call) =>
+        String(call[0]).includes('/api/v1/audit')
+      )
+    ).toBe(true)
+
+    globalThis.fetch.mockImplementation(async (url) => {
+      const path = String(url)
+      if (path.includes('/audit')) {
+        return {
+          ok: false,
+          status: 403,
+          text: async () => JSON.stringify({ error: 'Forbidden' }),
+        }
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            items: [],
+            total: 0,
+            totalQuotes: 0,
+            totalLeads: 0,
+            quotesByStatus: {},
+          }),
+      }
+    })
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Action' }),
+      'lead.patch'
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Forbidden — audit requires an admin token/
+    )
   })
 
   it('live export downloads from the API export endpoint', async () => {

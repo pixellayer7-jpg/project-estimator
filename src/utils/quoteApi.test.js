@@ -5,6 +5,7 @@ import {
   exportCrmResource,
   getQuoteById,
   getStats,
+  listAuditRecent,
   listLeadsRecent,
   listQuotesRecent,
   patchQuote,
@@ -233,6 +234,22 @@ describe('quoteApi CRM endpoints', () => {
       method: 'GET',
       public: true,
     },
+    {
+      name: 'listAuditRecent',
+      call: (token) => listAuditRecent(BASE, token, 10),
+      url: `${BASE}/api/v1/audit?limit=10`,
+      method: 'GET',
+    },
+    {
+      name: 'listAuditRecent with action/offset',
+      call: (token) =>
+        listAuditRecent(BASE, token, 5, {
+          offset: 5,
+          action: 'quote.patch',
+        }),
+      url: `${BASE}/api/v1/audit?limit=5&offset=5&action=quote.patch`,
+      method: 'GET',
+    },
   ]
 
   for (const c of CASES) {
@@ -310,6 +327,31 @@ describe('quoteApi CRM endpoints', () => {
     })
     expect(fetchMock.mock.calls[1][0]).toBe(
       `${BASE}/api/v1/export/leads?format=csv`
+    )
+
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      blob: async () => blob,
+      json: async () => ({}),
+    })
+    await expect(
+      exportCrmResource(BASE, 't', 'quotes', 'csv')
+    ).resolves.toEqual({
+      blob,
+      filename: 'pixelayer-quotes.csv',
+    })
+
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 502,
+      json: async () => {
+        throw new Error('no json')
+      },
+    })
+    await expect(exportCrmResource(BASE, 't', 'leads', 'json')).rejects.toThrow(
+      'HTTP 502'
     )
 
     await expect(exportCrmResource(BASE, 't', 'nope', 'json')).rejects.toThrow(

@@ -6,6 +6,42 @@ function daysAgo(n) {
   return new Date(Date.now() - n * DAY).toISOString()
 }
 
+function padUuid(prefix, i) {
+  const hex = i.toString(16).padStart(12, '0')
+  return `${prefix}-${hex.slice(0, 4)}-4${hex.slice(4, 7)}-8${hex.slice(7, 10)}-${hex.slice(0, 12)}`
+}
+
+/** Extra rows so demo pagination (20/page) can be exercised in tests. */
+const EXTRA_QUOTES = Array.from({ length: 18 }, (_, i) => {
+  const id = padUuid('e1111111', i + 1)
+  return {
+    id,
+    projectType: 'landing',
+    addOnIds: [],
+    extraSections: 0,
+    min: 500 + i,
+    max: 700 + i,
+    lang: 'en',
+    status: 'draft',
+    createdAt: daysAgo(50 + i),
+    quoteRef: id,
+  }
+})
+
+const EXTRA_LEADS = Array.from({ length: 18 }, (_, i) => {
+  const id = padUuid('f2222222', i + 1)
+  return {
+    id,
+    name: `Demo Lead ${i + 1}`,
+    email: `demo${i + 1}@example.com`,
+    source: 'landing',
+    status: 'new',
+    quoteRef: EXTRA_QUOTES[i]?.id,
+    createdAt: daysAgo(51 + i),
+    message: 'Pagination fixture',
+  }
+})
+
 /** @type {{ quotes: object[], leads: object[] }} */
 export const CRM_DEMO_SEED = {
   quotes: [
@@ -58,6 +94,7 @@ export const CRM_DEMO_SEED = {
       createdAt: daysAgo(45),
       quoteRef: 'd4444444-4444-4444-8444-444444444444',
     },
+    ...EXTRA_QUOTES,
   ],
   leads: [
     {
@@ -101,13 +138,92 @@ export const CRM_DEMO_SEED = {
       createdAt: daysAgo(40),
       message: 'Went with in-house team.',
     },
+    ...EXTRA_LEADS,
   ],
 }
+
+/** Sample audit rows for the CRM Audit tab in demo mode (read-only). */
+const CRM_DEMO_AUDIT_CORE = [
+  {
+    id: 'aud-1111-1111-4111-8111-111111111111',
+    createdAt: daysAgo(1),
+    action: 'quote.patch',
+    resourceType: 'quote',
+    resourceId: 'a1111111-1111-4111-8111-111111111111',
+    role: 'admin',
+    detail: { status: 'sent', notes: true },
+  },
+  {
+    id: 'aud-2222-2222-4222-8222-222222222222',
+    createdAt: daysAgo(2),
+    action: 'lead.patch',
+    resourceType: 'lead',
+    resourceId: 'lead-aaaa-1111-4111-8111-aaaaaaaaaaaa',
+    role: 'crm',
+    detail: { status: 'qualified' },
+  },
+  {
+    id: 'aud-3333-3333-4333-8333-333333333333',
+    createdAt: daysAgo(5),
+    action: 'backup.download',
+    resourceType: 'backup',
+    resourceId: null,
+    role: 'admin',
+    detail: { driver: 'sqlite' },
+  },
+  {
+    id: 'aud-4444-4444-4444-8444-444444444444',
+    createdAt: daysAgo(8),
+    action: 'quote.patch',
+    resourceType: 'quote',
+    resourceId: 'b2222222-2222-4222-8222-222222222222',
+    role: 'admin',
+    detail: { status: 'accepted' },
+  },
+  {
+    id: 'aud-5555-5555-4555-8555-555555555555',
+    createdAt: daysAgo(9),
+    action: 'lead.patch',
+    resourceType: 'lead',
+    resourceId: 'lead-bbbb-2222-4222-8222-bbbbbbbbbbbb',
+    role: 'crm',
+    detail: 'follow-up logged',
+  },
+]
+
+const CRM_DEMO_AUDIT_EXTRA = Array.from({ length: 18 }, (_, i) => {
+  const n = String(i + 6).padStart(4, '0')
+  return {
+    id: `aud-extra-${n}-4111-8111-aaaaaaaaaaaa`,
+    createdAt: daysAgo(10 + i),
+    action: i % 2 === 0 ? 'quote.patch' : 'lead.patch',
+    resourceType: i % 2 === 0 ? 'quote' : 'lead',
+    resourceId: `extra-${n}-4111-8111-bbbbbbbbbbbb`,
+    role: 'admin',
+    detail: null,
+  }
+})
+
+export const CRM_DEMO_AUDIT_SEED = [
+  ...CRM_DEMO_AUDIT_CORE,
+  ...CRM_DEMO_AUDIT_EXTRA,
+]
 
 export function cloneDemoSeed() {
   return {
     quotes: CRM_DEMO_SEED.quotes.map((q) => ({ ...q })),
     leads: CRM_DEMO_SEED.leads.map((l) => ({ ...l })),
+  }
+}
+
+/** Page demo audit events (newest first in seed order). */
+export function pageDemoAudit(action, offset, limit) {
+  let items = CRM_DEMO_AUDIT_SEED.map((e) => ({ ...e }))
+  if (action) items = items.filter((e) => e.action === action)
+  const total = items.length
+  return {
+    items: items.slice(offset, offset + limit),
+    total,
   }
 }
 

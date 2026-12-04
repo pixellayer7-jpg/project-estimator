@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   getStats,
+  listAuditRecent,
   listLeadsRecent,
   listQuotesRecent,
   normalizeQuoteApiBase,
@@ -11,6 +12,7 @@ import {
   buildCalculatorLoadUrl,
   exportCrmResource,
 } from '../utils/quoteApi'
+import { pageDemoAudit } from '../data/crmDemoSeed'
 import { ESTIMATOR_URL } from '../config/site'
 import { indexLeadsByQuoteRef, leadCountForQuote } from '../utils/crmJoin'
 import { downloadBlob, downloadCsv, downloadJson } from '../utils/exportCrm'
@@ -39,8 +41,9 @@ import {
 const TOKEN_KEY = 'pixellayer-admin-token'
 const QUOTE_STATUSES = ['draft', 'sent', 'accepted', 'declined']
 const LEAD_STATUSES = ['new', 'contacted', 'qualified', 'closed']
-const TABS = ['stats', 'quotes', 'leads']
+const TABS = ['stats', 'quotes', 'leads', 'audit']
 const PAGE_SIZE = 20
+const AUDIT_ACTIONS = ['quote.patch', 'lead.patch', 'backup.download']
 
 function errorMessage(e) {
   return e instanceof Error ? e.message : String(e)
@@ -105,12 +108,21 @@ export default function CrmAdmin({ lang }) {
   const [leadQ, setLeadQ] = useState('')
   const [quoteOffset, setQuoteOffset] = useState(0)
   const [leadOffset, setLeadOffset] = useState(0)
+  const [auditAction, setAuditAction] = useState('')
+  const [auditOffset, setAuditOffset] = useState(0)
   const [quoteTotal, setQuoteTotal] = useState(
     () => initialDemo?.quotes?.length ?? 0
   )
   const [leadTotal, setLeadTotal] = useState(
     () => initialDemo?.leads?.length ?? 0
   )
+  const [auditTotal, setAuditTotal] = useState(() =>
+    initialDemo ? pageDemoAudit('', 0, PAGE_SIZE).total : 0
+  )
+  const [audits, setAudits] = useState(() =>
+    initialDemo ? pageDemoAudit('', 0, PAGE_SIZE).items : []
+  )
+  const [auditError, setAuditError] = useState('')
   const demoFullRef = useRef(initialDemo)
 
   const [quotes, setQuotes] = useState(() =>
@@ -167,10 +179,21 @@ export default function CrmAdmin({ lang }) {
         tabStats: 'Stats',
         tabQuotes: 'Quotes',
         tabLeads: 'Leads',
+        tabAudit: 'Audit',
         exportJson: 'Export JSON',
         exportCsv: 'Export CSV',
         emptyQuotes: 'No quotes yet.',
         emptyLeads: 'No leads yet.',
+        emptyAudit: 'No audit events yet.',
+        auditHint:
+          'Read-only log of successful PATCH and backup downloads. Live mode needs an admin token (audit permission).',
+        auditForbidden:
+          'Forbidden — audit requires an admin token (not crm/readonly).',
+        action: 'Action',
+        filterAllActions: 'All actions',
+        resource: 'Resource',
+        role: 'Role',
+        detail: 'Detail',
         status: 'Status',
         filterAll: 'All statuses',
         search: 'Search',
@@ -222,10 +245,20 @@ export default function CrmAdmin({ lang }) {
         tabStats: '统计',
         tabQuotes: '报价',
         tabLeads: '线索',
+        tabAudit: '审计',
         exportJson: '导出 JSON',
         exportCsv: '导出 CSV',
         emptyQuotes: '暂无报价。',
         emptyLeads: '暂无线索。',
+        emptyAudit: '暂无审计事件。',
+        auditHint:
+          '只读日志：成功的 PATCH 与备份下载。线上模式需要管理员令牌（audit 权限）。',
+        auditForbidden: '无权限 — 审计需要管理员令牌（crm/readonly 不可）。',
+        action: '操作',
+        filterAllActions: '全部操作',
+        resource: '资源',
+        role: '角色',
+        detail: '详情',
         status: '状态',
         filterAll: '全部状态',
         search: '搜索',
@@ -269,6 +302,8 @@ export default function CrmAdmin({ lang }) {
       const nextLeadStatus = overrides.leadStatus ?? leadStatus
       const nextLeadOffset = overrides.leadOffset ?? leadOffset
       const nextLeadQ = overrides.leadQ ?? leadQ
+      const nextAuditAction = overrides.auditAction ?? auditAction
+      const nextAuditOffset = overrides.auditOffset ?? auditOffset
       demoFullRef.current = state
       setStats(demoStatsFromState(state))
       setJoinLeads(state.leads)
@@ -290,13 +325,26 @@ export default function CrmAdmin({ lang }) {
         nextLeadQ,
         matchesLeadSearch
       )
+      const a = pageDemoAudit(nextAuditAction || '', nextAuditOffset, PAGE_SIZE)
       setQuotes(q.items)
       setLeads(l.items)
+      setAudits(a.items)
       setQuoteTotal(q.total)
       setLeadTotal(l.total)
+      setAuditTotal(a.total)
       setError('')
+      setAuditError('')
     },
-    [quoteStatus, quoteOffset, quoteQ, leadStatus, leadOffset, leadQ]
+    [
+      quoteStatus,
+      quoteOffset,
+      quoteQ,
+      leadStatus,
+      leadOffset,
+      leadQ,
+      auditAction,
+      auditOffset,
+    ]
   )
 
   const refreshDemo = useCallback(() => {
@@ -370,8 +418,16 @@ export default function CrmAdmin({ lang }) {
     !useDemo && apiBase && token
       ? `${apiBase}\n${token}\n${quoteStatus}\n${quoteOffset}\n${quoteQ}\n${leadStatus}\n${leadOffset}\n${leadQ}`
       : null
+  const auditLiveKey =
+    !useDemo && apiBase && token && tab === 'audit'
+      ? `${apiBase}\n${token}\n${auditAction}\n${auditOffset}`
+      : null
   const [liveLoadedKey, setLiveLoadedKey] = useState(null)
-  const busy = loading || (liveKey !== null && liveLoadedKey !== liveKey)
+  const [auditLoadedKey, setAuditLoadedKey] = useState(null)
+  const busy =
+    loading ||
+    (liveKey !== null && liveLoadedKey !== liveKey) ||
+    (auditLiveKey !== null && auditLoadedKey !== auditLiveKey)
 
   useEffect(() => {
     if (!liveKey) return
@@ -387,8 +443,41 @@ export default function CrmAdmin({ lang }) {
     }
   }, [liveKey, fetchLive, applyLive])
 
+  useEffect(() => {
+    if (!auditLiveKey) return
+    let active = true
+    listAuditRecent(apiBase, token.trim(), PAGE_SIZE, {
+      offset: auditOffset,
+      action: auditAction || undefined,
+    })
+      .then((page) => {
+        if (!active) return
+        setAudits(Array.isArray(page.items) ? page.items : [])
+        setAuditTotal(Number(page.total) || 0)
+        setAuditError('')
+      })
+      .catch((e) => {
+        if (!active) return
+        setAudits([])
+        setAuditTotal(0)
+        setAuditError(errorMessage(e))
+      })
+      .finally(() => active && setAuditLoadedKey(auditLiveKey))
+    return () => {
+      active = false
+    }
+  }, [auditLiveKey, apiBase, token, auditOffset, auditAction])
+
   function handleToggleDemo() {
-    if (!useDemo) refreshDemo()
+    if (!useDemo) {
+      refreshDemo()
+    } else {
+      setAudits([])
+      setAuditTotal(0)
+      setAuditError('')
+      setAuditOffset(0)
+      setAuditAction('')
+    }
     setUseDemo(!useDemo)
   }
 
@@ -533,6 +622,26 @@ export default function CrmAdmin({ lang }) {
     }
   }
 
+  function handleAuditAction(next) {
+    setAuditAction(next)
+    setAuditOffset(0)
+    setAuditError('')
+    if (useDemo) {
+      applyDemoState(loadCrmDemoState(), {
+        auditAction: next,
+        auditOffset: 0,
+      })
+    }
+  }
+
+  function handleAuditPage(delta) {
+    const next = Math.max(0, auditOffset + delta)
+    setAuditOffset(next)
+    if (useDemo) {
+      applyDemoState(loadCrmDemoState(), { auditOffset: next })
+    }
+  }
+
   function handleExport(resource, format) {
     const localRows =
       resource === 'quotes'
@@ -587,6 +696,24 @@ export default function CrmAdmin({ lang }) {
     error.includes('401') || error.toLowerCase().includes('unauthorized')
       ? t.unauthorized
       : error
+
+  const auditErrMsg =
+    auditError.includes('403') || auditError.toLowerCase().includes('forbidden')
+      ? t.auditForbidden
+      : auditError.includes('401') ||
+          auditError.toLowerCase().includes('unauthorized')
+        ? t.unauthorized
+        : auditError
+
+  function formatAuditDetail(detail) {
+    if (detail == null) return '—'
+    if (typeof detail === 'string') return detail
+    try {
+      return JSON.stringify(detail)
+    } catch {
+      return String(detail)
+    }
+  }
 
   const calcSiteBase = ESTIMATOR_URL
   const localQuoteRef = loadQuoteRef()
@@ -791,7 +918,9 @@ export default function CrmAdmin({ lang }) {
                 ? t.tabStats
                 : id === 'quotes'
                   ? t.tabQuotes
-                  : t.tabLeads}
+                  : id === 'leads'
+                    ? t.tabLeads
+                    : t.tabAudit}
             </button>
           ))}
         </div>
@@ -1150,6 +1279,104 @@ export default function CrmAdmin({ lang }) {
                 </table>
               </div>
             )}
+          </>
+        ) : null}
+
+        {tab === 'audit' ? (
+          <>
+            <p className="crm-admin-hint">{t.auditHint}</p>
+            <div className="crm-admin-toolbar">
+              <label className="crm-admin-filter">
+                {t.action}
+                <select
+                  value={auditAction}
+                  onChange={(e) => handleAuditAction(e.target.value)}
+                  aria-label={t.action}
+                >
+                  <option value="">{t.filterAllActions}</option>
+                  {AUDIT_ACTIONS.map((a) => (
+                    <option key={a} value={a}>
+                      {a}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="crm-admin-pager">
+                <span>
+                  {t.pageOf(
+                    auditTotal === 0 ? 0 : auditOffset + 1,
+                    Math.min(auditOffset + audits.length, auditTotal),
+                    auditTotal
+                  )}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  disabled={auditOffset <= 0 || busy}
+                  onClick={() => handleAuditPage(-PAGE_SIZE)}
+                >
+                  {t.prevPage}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  disabled={auditOffset + PAGE_SIZE >= auditTotal || busy}
+                  onClick={() => handleAuditPage(PAGE_SIZE)}
+                >
+                  {t.nextPage}
+                </button>
+              </div>
+            </div>
+            {auditErrMsg && !useDemo ? (
+              <p className="crm-admin-error" role="alert">
+                {auditErrMsg}
+              </p>
+            ) : null}
+            {audits.length === 0 && !busy && !auditErrMsg ? (
+              <p>{t.emptyAudit}</p>
+            ) : audits.length > 0 ? (
+              <div className="crm-admin-table-wrap">
+                <table className="crm-admin-table">
+                  <thead>
+                    <tr>
+                      <th>{t.created}</th>
+                      <th>{t.action}</th>
+                      <th>{t.resource}</th>
+                      <th>{t.role}</th>
+                      <th>{t.detail}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {audits.map((row) => (
+                      <tr key={row.id}>
+                        <td>
+                          <time dateTime={row.createdAt}>
+                            {new Date(row.createdAt).toLocaleString()}
+                          </time>
+                        </td>
+                        <td>
+                          <code>{row.action}</code>
+                        </td>
+                        <td>
+                          {row.resourceType || '—'}
+                          {row.resourceId ? (
+                            <code className="crm-admin-id">
+                              {String(row.resourceId).slice(0, 8)}…
+                            </code>
+                          ) : null}
+                        </td>
+                        <td>{row.role || '—'}</td>
+                        <td>
+                          <code className="crm-admin-id">
+                            {formatAuditDetail(row.detail)}
+                          </code>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
           </>
         ) : null}
       </div>
