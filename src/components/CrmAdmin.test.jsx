@@ -155,6 +155,90 @@ describe('CrmAdmin', () => {
     expect(screen.getByRole('tab', { name: '线索' })).toBeInTheDocument()
   })
 
+  it('shows demo created-over-time charts and toggles week grain', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', '')
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(screen.getByRole('tab', { name: 'Stats' }))
+    expect(screen.getByText('Created over time')).toBeInTheDocument()
+    expect(screen.getByText('Quotes created')).toBeInTheDocument()
+    expect(screen.getByText('Leads created')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Week' }))
+    expect(screen.getByRole('button', { name: 'Week' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    await user.click(screen.getByRole('button', { name: 'Day' }))
+    expect(screen.getByRole('button', { name: 'Day' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+  })
+
+  it('surfaces public stats series fetch errors without a token', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    globalThis.fetch = vi.fn(async () => ({
+      ok: false,
+      status: 503,
+      text: async () => JSON.stringify({ error: 'Stats down' }),
+    }))
+    render(<CrmAdmin lang="en" />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Stats down')
+  })
+
+  it('loads live stats series without a token', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    globalThis.fetch = vi.fn(async (url) => {
+      const path = String(url)
+      if (path.includes('/stats/series')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              grain: 'day',
+              days: 14,
+              quotes: [{ bucket: '2026-12-01', count: 2 }],
+              leads: [{ bucket: '2026-12-01', count: 1 }],
+            }),
+        }
+      }
+      if (path.includes('/stats')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              totalQuotes: 2,
+              totalLeads: 1,
+              quotesByStatus: { draft: 2 },
+              leadsByStatus: { new: 1 },
+            }),
+        }
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ items: [], total: 0 }),
+      }
+    })
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    expect(await screen.findByText('Total quotes')).toBeInTheDocument()
+    expect(screen.getByText('2')).toBeInTheDocument()
+    expect(
+      globalThis.fetch.mock.calls.some((call) =>
+        String(call[0]).includes('/api/v1/stats/series')
+      )
+    ).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Week' }))
+    expect(
+      globalThis.fetch.mock.calls.some((call) =>
+        String(call[0]).includes('grain=week')
+      )
+    ).toBe(true)
+  })
+
   it('shows demo audit events with action filter', async () => {
     vi.stubEnv('VITE_QUOTE_API_URL', '')
     const user = userEvent.setup()

@@ -4,6 +4,20 @@
  */
 export const changelogEntries = [
   {
+    version: '2.7.24',
+    date: '2026-12-05',
+    titleEn: 'CRM stats created-over-time charts',
+    titleZh: 'CRM 统计创建趋势图',
+    highlightsEn: [
+      'Stats tab: day/week bar charts for quotes and leads created',
+      'Live mode uses estimator-api `GET /api/v1/stats/series`; demo builds series from seed timestamps',
+    ],
+    highlightsZh: [
+      '统计页：报价/线索创建量按日或按周柱状图',
+      '线上对接 estimator-api `GET /api/v1/stats/series`；演示模式用样本时间戳本地聚合',
+    ],
+  },
+  {
     version: '2.7.23',
     date: '2026-12-03',
     titleEn: 'CRM audit log tab',

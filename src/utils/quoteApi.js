@@ -398,3 +398,41 @@ export async function getStats(baseUrl, options = {}) {
   }
   return json
 }
+
+/**
+ * Created-at time series for CRM charts.
+ * @param {'day'|'week'} [grain]
+ * @param {number} [days]
+ */
+export async function getStatsSeries(
+  baseUrl,
+  grain = 'day',
+  days = 14,
+  options = {}
+) {
+  const { signal } = options
+  const params = new URLSearchParams()
+  params.set('grain', grain === 'week' ? 'week' : 'day')
+  params.set('days', String(days))
+  const url = `${baseUrl}/api/v1/stats/series?${params}`
+  const res = await fetch(url, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    signal,
+  })
+  const text = await res.text()
+  let json = {}
+  try {
+    json = text ? JSON.parse(text) : {}
+  } catch {
+    /* ignore */
+  }
+  if (!res.ok) {
+    const msg =
+      typeof json.error === 'string' && json.error
+        ? json.error
+        : `HTTP ${res.status}`
+    throw new Error(msg)
+  }
+  return json
+}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   getStats,
+  getStatsSeries,
   listAuditRecent,
   listLeadsRecent,
   listQuotesRecent,
@@ -13,6 +14,8 @@ import {
   exportCrmResource,
 } from '../utils/quoteApi'
 import { pageDemoAudit } from '../data/crmDemoSeed'
+import { seriesFromDemoRows } from '../utils/statsSeries'
+import CrmSparkBars from './CrmSparkBars'
 import { ESTIMATOR_URL } from '../config/site'
 import { indexLeadsByQuoteRef, leadCountForQuote } from '../utils/crmJoin'
 import { downloadBlob, downloadCsv, downloadJson } from '../utils/exportCrm'
@@ -123,6 +126,12 @@ export default function CrmAdmin({ lang }) {
     initialDemo ? pageDemoAudit('', 0, PAGE_SIZE).items : []
   )
   const [auditError, setAuditError] = useState('')
+  const [seriesGrain, setSeriesGrain] = useState('day')
+  const [series, setSeries] = useState(() =>
+    initialDemo
+      ? seriesFromDemoRows(initialDemo.quotes, initialDemo.leads, 'day', 14)
+      : null
+  )
   const demoFullRef = useRef(initialDemo)
 
   const [quotes, setQuotes] = useState(() =>
@@ -214,6 +223,12 @@ export default function CrmAdmin({ lang }) {
         linked: 'Leads',
         totalQuotes: 'Total quotes',
         totalLeads: 'Total leads',
+        seriesTitle: 'Created over time',
+        seriesDay: 'Day',
+        seriesWeek: 'Week',
+        seriesQuotes: 'Quotes created',
+        seriesLeads: 'Leads created',
+        seriesEmpty: 'No series data yet.',
         openCalc: 'Open',
         openPortalRow: 'Portal',
         openProposalRow: 'Proposal',
@@ -279,6 +294,12 @@ export default function CrmAdmin({ lang }) {
         linked: '线索',
         totalQuotes: '报价总数',
         totalLeads: '线索总数',
+        seriesTitle: '创建时间趋势',
+        seriesDay: '按日',
+        seriesWeek: '按周',
+        seriesQuotes: '新建报价',
+        seriesLeads: '新建线索',
+        seriesEmpty: '暂无趋势数据。',
         openCalc: '打开',
         openPortalRow: '状态页',
         openProposalRow: '提案',
@@ -332,6 +353,14 @@ export default function CrmAdmin({ lang }) {
       setQuoteTotal(q.total)
       setLeadTotal(l.total)
       setAuditTotal(a.total)
+      setSeries(
+        seriesFromDemoRows(
+          state.quotes,
+          state.leads,
+          overrides.seriesGrain ?? seriesGrain,
+          (overrides.seriesGrain ?? seriesGrain) === 'week' ? 56 : 14
+        )
+      )
       setError('')
       setAuditError('')
     },
@@ -344,6 +373,7 @@ export default function CrmAdmin({ lang }) {
       leadQ,
       auditAction,
       auditOffset,
+      seriesGrain,
     ]
   )
 
@@ -354,26 +384,30 @@ export default function CrmAdmin({ lang }) {
   const fetchLive = useCallback(async () => {
     const tok = token.trim()
     const empty = { items: [], total: 0 }
-    const [statsData, quotesData, leadsData, joinData] = await Promise.all([
-      getStats(apiBase),
-      tok
-        ? listQuotesRecent(apiBase, tok, PAGE_SIZE, {
-            offset: quoteOffset,
-            status: quoteStatus || undefined,
-            q: quoteQ.trim() || undefined,
-          })
-        : Promise.resolve(empty),
-      tok
-        ? listLeadsRecent(apiBase, tok, PAGE_SIZE, {
-            offset: leadOffset,
-            status: leadStatus || undefined,
-            q: leadQ.trim() || undefined,
-          })
-        : Promise.resolve(empty),
-      tok ? listLeadsRecent(apiBase, tok, 100) : Promise.resolve(empty),
-    ])
+    const days = seriesGrain === 'week' ? 56 : 14
+    const [statsData, seriesData, quotesData, leadsData, joinData] =
+      await Promise.all([
+        getStats(apiBase),
+        getStatsSeries(apiBase, seriesGrain, days),
+        tok
+          ? listQuotesRecent(apiBase, tok, PAGE_SIZE, {
+              offset: quoteOffset,
+              status: quoteStatus || undefined,
+              q: quoteQ.trim() || undefined,
+            })
+          : Promise.resolve(empty),
+        tok
+          ? listLeadsRecent(apiBase, tok, PAGE_SIZE, {
+              offset: leadOffset,
+              status: leadStatus || undefined,
+              q: leadQ.trim() || undefined,
+            })
+          : Promise.resolve(empty),
+        tok ? listLeadsRecent(apiBase, tok, 100) : Promise.resolve(empty),
+      ])
     return {
       stats: statsData,
+      series: seriesData,
       quotes: Array.isArray(quotesData.items) ? quotesData.items : [],
       leads: Array.isArray(leadsData.items) ? leadsData.items : [],
       joinLeads: Array.isArray(joinData.items) ? joinData.items : [],
@@ -389,10 +423,12 @@ export default function CrmAdmin({ lang }) {
     leadOffset,
     leadStatus,
     leadQ,
+    seriesGrain,
   ])
 
   const applyLive = useCallback((data) => {
     setStats(data.stats)
+    setSeries(data.series || null)
     setQuotes(data.quotes)
     setLeads(data.leads)
     setJoinLeads(data.joinLeads)
@@ -416,17 +452,23 @@ export default function CrmAdmin({ lang }) {
 
   const liveKey =
     !useDemo && apiBase && token
-      ? `${apiBase}\n${token}\n${quoteStatus}\n${quoteOffset}\n${quoteQ}\n${leadStatus}\n${leadOffset}\n${leadQ}`
+      ? `${apiBase}\n${token}\n${quoteStatus}\n${quoteOffset}\n${quoteQ}\n${leadStatus}\n${leadOffset}\n${leadQ}\n${seriesGrain}`
+      : null
+  const publicStatsKey =
+    !useDemo && apiBase && !token.trim()
+      ? `${apiBase}\npublic-stats\n${seriesGrain}`
       : null
   const auditLiveKey =
     !useDemo && apiBase && token && tab === 'audit'
       ? `${apiBase}\n${token}\n${auditAction}\n${auditOffset}`
       : null
   const [liveLoadedKey, setLiveLoadedKey] = useState(null)
+  const [publicStatsLoadedKey, setPublicStatsLoadedKey] = useState(null)
   const [auditLoadedKey, setAuditLoadedKey] = useState(null)
   const busy =
     loading ||
     (liveKey !== null && liveLoadedKey !== liveKey) ||
+    (publicStatsKey !== null && publicStatsLoadedKey !== publicStatsKey) ||
     (auditLiveKey !== null && auditLoadedKey !== auditLiveKey)
 
   useEffect(() => {
@@ -442,6 +484,24 @@ export default function CrmAdmin({ lang }) {
       active = false
     }
   }, [liveKey, fetchLive, applyLive])
+
+  useEffect(() => {
+    if (!publicStatsKey) return
+    let active = true
+    const days = seriesGrain === 'week' ? 56 : 14
+    Promise.all([getStats(apiBase), getStatsSeries(apiBase, seriesGrain, days)])
+      .then(([statsData, seriesData]) => {
+        if (!active) return
+        setStats(statsData)
+        setSeries(seriesData || null)
+        setError('')
+      })
+      .catch((e) => active && setError(errorMessage(e)))
+      .finally(() => active && setPublicStatsLoadedKey(publicStatsKey))
+    return () => {
+      active = false
+    }
+  }, [publicStatsKey, apiBase, seriesGrain])
 
   useEffect(() => {
     if (!auditLiveKey) return
@@ -639,6 +699,13 @@ export default function CrmAdmin({ lang }) {
     setAuditOffset(next)
     if (useDemo) {
       applyDemoState(loadCrmDemoState(), { auditOffset: next })
+    }
+  }
+
+  function handleSeriesGrain(next) {
+    setSeriesGrain(next)
+    if (useDemo) {
+      applyDemoState(loadCrmDemoState(), { seriesGrain: next })
     }
   }
 
@@ -932,30 +999,71 @@ export default function CrmAdmin({ lang }) {
         ) : null}
 
         {tab === 'stats' && stats ? (
-          <div className="crm-stats-grid">
-            <div className="crm-stat-card">
-              <span className="crm-stat-label">{t.totalQuotes}</span>
-              <span className="crm-stat-value">{stats.totalQuotes}</span>
-              <ul className="crm-stat-breakdown">
-                {Object.entries(stats.quotesByStatus || {}).map(([k, v]) => (
-                  <li key={k}>
-                    {k}: {v}
-                  </li>
-                ))}
-              </ul>
+          <>
+            <div className="crm-stats-grid">
+              <div className="crm-stat-card">
+                <span className="crm-stat-label">{t.totalQuotes}</span>
+                <span className="crm-stat-value">{stats.totalQuotes}</span>
+                <ul className="crm-stat-breakdown">
+                  {Object.entries(stats.quotesByStatus || {}).map(([k, v]) => (
+                    <li key={k}>
+                      {k}: {v}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="crm-stat-card">
+                <span className="crm-stat-label">{t.totalLeads}</span>
+                <span className="crm-stat-value">{stats.totalLeads}</span>
+                <ul className="crm-stat-breakdown">
+                  {Object.entries(stats.leadsByStatus || {}).map(([k, v]) => (
+                    <li key={k}>
+                      {k}: {v}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
-            <div className="crm-stat-card">
-              <span className="crm-stat-label">{t.totalLeads}</span>
-              <span className="crm-stat-value">{stats.totalLeads}</span>
-              <ul className="crm-stat-breakdown">
-                {Object.entries(stats.leadsByStatus || {}).map(([k, v]) => (
-                  <li key={k}>
-                    {k}: {v}
-                  </li>
-                ))}
-              </ul>
+            <div className="crm-series">
+              <div className="crm-series-head">
+                <h3 className="crm-series-title">{t.seriesTitle}</h3>
+                <div
+                  className="crm-series-toggle"
+                  role="group"
+                  aria-label={t.seriesTitle}
+                >
+                  <button
+                    type="button"
+                    className={`btn btn-outline${seriesGrain === 'day' ? ' crm-series-toggle--active' : ''}`}
+                    aria-pressed={seriesGrain === 'day'}
+                    onClick={() => handleSeriesGrain('day')}
+                  >
+                    {t.seriesDay}
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-outline${seriesGrain === 'week' ? ' crm-series-toggle--active' : ''}`}
+                    aria-pressed={seriesGrain === 'week'}
+                    onClick={() => handleSeriesGrain('week')}
+                  >
+                    {t.seriesWeek}
+                  </button>
+                </div>
+              </div>
+              <div className="crm-series-grid">
+                <CrmSparkBars
+                  label={t.seriesQuotes}
+                  series={series?.quotes}
+                  emptyLabel={t.seriesEmpty}
+                />
+                <CrmSparkBars
+                  label={t.seriesLeads}
+                  series={series?.leads}
+                  emptyLabel={t.seriesEmpty}
+                />
+              </div>
             </div>
-          </div>
+          </>
         ) : null}
 
         {tab === 'quotes' ? (

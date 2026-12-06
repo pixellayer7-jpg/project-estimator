@@ -5,6 +5,7 @@ import {
   exportCrmResource,
   getQuoteById,
   getStats,
+  getStatsSeries,
   listAuditRecent,
   listLeadsRecent,
   listQuotesRecent,
@@ -235,6 +236,20 @@ describe('quoteApi CRM endpoints', () => {
       public: true,
     },
     {
+      name: 'getStatsSeries',
+      call: () => getStatsSeries(BASE, 'week', 21),
+      url: `${BASE}/api/v1/stats/series?grain=week&days=21`,
+      method: 'GET',
+      public: true,
+    },
+    {
+      name: 'getStatsSeries defaults',
+      call: () => getStatsSeries(BASE),
+      url: `${BASE}/api/v1/stats/series?grain=day&days=14`,
+      method: 'GET',
+      public: true,
+    },
+    {
       name: 'listAuditRecent',
       call: (token) => listAuditRecent(BASE, token, 10),
       url: `${BASE}/api/v1/audit?limit=10`,
@@ -288,6 +303,15 @@ describe('quoteApi CRM endpoints', () => {
       'Invalid id'
     )
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('getStatsSeries surfaces API errors', async () => {
+    stubFetch(false, 400, JSON.stringify({ error: 'Invalid grain' }))
+    await expect(getStatsSeries(BASE, 'day', 14)).rejects.toThrow(
+      'Invalid grain'
+    )
+    stubFetch(false, 502, '<html>')
+    await expect(getStatsSeries(BASE, 'week', 7)).rejects.toThrow('HTTP 502')
   })
 
   it('exportCrmResource downloads JSON/CSV blobs with filters', async () => {
