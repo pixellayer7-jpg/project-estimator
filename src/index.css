@@ -902,6 +902,17 @@ input:focus-visible {
   color: var(--text);
 }
 
+.crm-admin-role {
+  margin: -0.35rem 0 0.75rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.crm-admin-notes:read-only {
+  opacity: 0.85;
+  cursor: default;
+}
+
 .crm-admin-tabs {
   display: flex;
   gap: 0.5rem;

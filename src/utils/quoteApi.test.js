@@ -3,6 +3,7 @@ import {
   buildCalculatorLoadUrl,
   extractQuoteIdFromInput,
   exportCrmResource,
+  getMe,
   getQuoteById,
   getStats,
   getStatsSeries,
@@ -265,6 +266,12 @@ describe('quoteApi CRM endpoints', () => {
       url: `${BASE}/api/v1/audit?limit=5&offset=5&action=quote.patch`,
       method: 'GET',
     },
+    {
+      name: 'getMe',
+      call: (token) => getMe(BASE, token),
+      url: `${BASE}/api/v1/me`,
+      method: 'GET',
+    },
   ]
 
   for (const c of CASES) {
@@ -292,6 +299,9 @@ describe('quoteApi CRM endpoints', () => {
     const fetchMock = stubFetch(true, 200, '')
     await expect(listQuotesRecent(BASE, '')).resolves.toEqual({})
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined()
+    const meMock = stubFetch(true, 200, JSON.stringify({ auth: 'open' }))
+    await expect(getMe(BASE, '')).resolves.toEqual({ auth: 'open' })
+    expect(meMock.mock.calls[0][1].headers.Authorization).toBeUndefined()
   })
 
   it('PATCH helpers reject malformed ids without calling fetch', async () => {

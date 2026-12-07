@@ -4,6 +4,20 @@
  */
 export const changelogEntries = [
   {
+    version: '2.7.25',
+    date: '2026-12-07',
+    titleEn: 'CRM readonly role UI',
+    titleZh: 'CRM 只读角色界面',
+    highlightsEn: [
+      'Live CRM calls `GET /api/v1/me` and shows the token role',
+      'Readonly tokens: status/notes view-only; export and filters stay available',
+    ],
+    highlightsZh: [
+      '线上 CRM 调用 `GET /api/v1/me` 并显示令牌角色',
+      '只读令牌：状态/备注仅可查看；导出与筛选仍可用',
+    ],
+  },
+  {
     version: '2.7.24',
     date: '2026-12-05',
     titleEn: 'CRM stats created-over-time charts',

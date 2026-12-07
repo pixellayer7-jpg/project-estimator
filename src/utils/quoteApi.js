@@ -374,6 +374,35 @@ export async function listAuditRecent(
   return json
 }
 
+/**
+ * Current auth role + permissions (`GET /api/v1/me`).
+ * @param {string} baseUrl
+ * @param {string} [token]
+ * @param {{ signal?: AbortSignal }} [options]
+ */
+export async function getMe(baseUrl, token = '', options = {}) {
+  const { signal } = options
+  const url = `${baseUrl}/api/v1/me`
+  const headers = { Accept: 'application/json' }
+  if (token) headers.Authorization = `Bearer ${token}`
+  const res = await fetch(url, { method: 'GET', headers, signal })
+  const text = await res.text()
+  let json = {}
+  try {
+    json = text ? JSON.parse(text) : {}
+  } catch {
+    /* ignore */
+  }
+  if (!res.ok) {
+    const msg =
+      typeof json.error === 'string' && json.error
+        ? json.error
+        : `HTTP ${res.status}`
+    throw new Error(msg)
+  }
+  return json
+}
+
 export async function getStats(baseUrl, options = {}) {
   const { signal } = options
   const url = `${baseUrl}/api/v1/stats`

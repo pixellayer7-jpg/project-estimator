@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  getMe,
   getStats,
   getStatsSeries,
   listAuditRecent,
@@ -88,6 +89,34 @@ function detectForcedDemo() {
   }
 }
 
+/** Normalize `GET /api/v1/me`; missing permissions → allow write (open / legacy). */
+function normalizeMe(json) {
+  if (!json || typeof json !== 'object') return null
+  const perms = json.permissions
+  if (!perms || typeof perms !== 'object') {
+    return {
+      auth: json.auth ?? 'bearer',
+      role: json.role ?? null,
+      permissions: {
+        list: true,
+        write: true,
+        backup: false,
+        audit: false,
+      },
+    }
+  }
+  return {
+    auth: json.auth ?? 'bearer',
+    role: json.role ?? null,
+    permissions: {
+      list: Boolean(perms.list),
+      write: Boolean(perms.write),
+      backup: Boolean(perms.backup),
+      audit: Boolean(perms.audit),
+    },
+  }
+}
+
 export default function CrmAdmin({ lang }) {
   const isEn = lang === 'en'
   const apiBase = normalizeQuoteApiBase(import.meta.env.VITE_QUOTE_API_URL)
@@ -167,11 +196,12 @@ export default function CrmAdmin({ lang }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [savedToken, setSavedToken] = useState(false)
+  const [me, setMe] = useState(null)
 
   const t = isEn
     ? {
         title: 'CRM admin',
-        hint: 'Requires estimator-api with LIST_QUOTES_TOKEN. Token stays in this browser session only.',
+        hint: 'Requires estimator-api with LIST_QUOTES_TOKEN or API_TOKENS. Token stays in this browser session only.',
         demoHint:
           'Demo mode — sample pipeline data (no API). Status changes save in this browser. Interview-safe walkthrough.',
         demoBadge: 'Demo data',
@@ -185,6 +215,9 @@ export default function CrmAdmin({ lang }) {
         noApi:
           'No API URL at build time — running demo CRM so the public walkthrough still works.',
         unauthorized: 'Unauthorized — check your token.',
+        roleLabel: 'Role',
+        readonlyHint:
+          'Read-only token — status and notes are view-only. Export and filters still work.',
         tabStats: 'Stats',
         tabQuotes: 'Quotes',
         tabLeads: 'Leads',
@@ -244,7 +277,7 @@ export default function CrmAdmin({ lang }) {
       }
     : {
         title: 'CRM 管理',
-        hint: '需部署 estimator-api 并设置 LIST_QUOTES_TOKEN。令牌仅保存在当前浏览器会话。',
+        hint: '需部署 estimator-api 并设置 LIST_QUOTES_TOKEN 或 API_TOKENS。令牌仅保存在当前浏览器会话。',
         demoHint:
           '演示模式 — 示例商机数据（无需 API）。状态变更保存在本浏览器，适合面试走查。',
         demoBadge: '演示数据',
@@ -257,6 +290,8 @@ export default function CrmAdmin({ lang }) {
         refresh: '刷新全部',
         noApi: '构建时未配置 API 地址 — 已自动启用演示 CRM，公开走查仍可用。',
         unauthorized: '未授权 — 请检查令牌。',
+        roleLabel: '角色',
+        readonlyHint: '只读令牌 — 状态与备注仅可查看。导出与筛选仍可用。',
         tabStats: '统计',
         tabQuotes: '报价',
         tabLeads: '线索',
@@ -462,14 +497,28 @@ export default function CrmAdmin({ lang }) {
     !useDemo && apiBase && token && tab === 'audit'
       ? `${apiBase}\n${token}\n${auditAction}\n${auditOffset}`
       : null
+  const meKey =
+    !useDemo && apiBase && token.trim()
+      ? `${apiBase}\n${token.trim()}\nme`
+      : null
   const [liveLoadedKey, setLiveLoadedKey] = useState(null)
   const [publicStatsLoadedKey, setPublicStatsLoadedKey] = useState(null)
   const [auditLoadedKey, setAuditLoadedKey] = useState(null)
+  const [meLoadedKey, setMeLoadedKey] = useState(null)
   const busy =
     loading ||
     (liveKey !== null && liveLoadedKey !== liveKey) ||
     (publicStatsKey !== null && publicStatsLoadedKey !== publicStatsKey) ||
-    (auditLiveKey !== null && auditLoadedKey !== auditLiveKey)
+    (auditLiveKey !== null && auditLoadedKey !== auditLiveKey) ||
+    (meKey !== null && meLoadedKey !== meKey)
+  const resolvedMe = meKey && meLoadedKey === meKey ? me : null
+  // While /me is in flight, keep editors enabled so admin flows are not blocked;
+  // lock once permissions.resolve write=false.
+  const canWrite =
+    useDemo ||
+    !meKey ||
+    resolvedMe == null ||
+    Boolean(resolvedMe?.permissions?.write)
 
   useEffect(() => {
     if (!liveKey) return
@@ -528,6 +577,34 @@ export default function CrmAdmin({ lang }) {
     }
   }, [auditLiveKey, apiBase, token, auditOffset, auditAction])
 
+  useEffect(() => {
+    if (!meKey) return
+    let active = true
+    getMe(apiBase, token.trim())
+      .then((data) => {
+        if (!active) return
+        setMe(normalizeMe(data))
+      })
+      .catch((e) => {
+        if (!active) return
+        setMe({
+          auth: 'bearer',
+          role: null,
+          permissions: {
+            list: false,
+            write: false,
+            backup: false,
+            audit: false,
+          },
+        })
+        setError(errorMessage(e))
+      })
+      .finally(() => active && setMeLoadedKey(meKey))
+    return () => {
+      active = false
+    }
+  }, [meKey, apiBase, token])
+
   function handleToggleDemo() {
     if (!useDemo) {
       refreshDemo()
@@ -558,7 +635,7 @@ export default function CrmAdmin({ lang }) {
       applyDemoState(patchDemoQuoteStatus(full, id, status))
       return
     }
-    if (!apiBase || !token) return
+    if (!apiBase || !token || !canWrite) return
     ;(async () => {
       try {
         await patchQuoteStatus(apiBase, token.trim(), id, status)
@@ -575,7 +652,7 @@ export default function CrmAdmin({ lang }) {
       applyDemoState(patchDemoLeadStatus(full, id, status))
       return
     }
-    if (!apiBase || !token) return
+    if (!apiBase || !token || !canWrite) return
     ;(async () => {
       try {
         await patchLeadStatus(apiBase, token.trim(), id, status)
@@ -593,7 +670,7 @@ export default function CrmAdmin({ lang }) {
       applyDemoState(patchDemoQuoteNotes(full, id, next))
       return
     }
-    if (!apiBase || !token) return
+    if (!apiBase || !token || !canWrite) return
     ;(async () => {
       try {
         await patchQuote(apiBase, token.trim(), id, { notes: next })
@@ -611,7 +688,7 @@ export default function CrmAdmin({ lang }) {
       applyDemoState(patchDemoLeadNotes(full, id, next))
       return
     }
-    if (!apiBase || !token) return
+    if (!apiBase || !token || !canWrite) return
     ;(async () => {
       try {
         await patchLead(apiBase, token.trim(), id, { notes: next })
@@ -968,6 +1045,14 @@ export default function CrmAdmin({ lang }) {
                 {busy ? '…' : t.refresh}
               </button>
             </div>
+            {resolvedMe?.role ? (
+              <p className="crm-admin-role" data-testid="crm-role">
+                {t.roleLabel}: <strong>{resolvedMe.role}</strong>
+              </p>
+            ) : null}
+            {!canWrite && resolvedMe && token.trim() ? (
+              <p className="crm-admin-hint">{t.readonlyHint}</p>
+            ) : null}
           </form>
         ) : null}
 
@@ -1178,6 +1263,7 @@ export default function CrmAdmin({ lang }) {
                               handleQuoteStatus(row.id, e.target.value)
                             }
                             aria-label={`${t.status} ${row.id}`}
+                            disabled={!canWrite}
                           >
                             {QUOTE_STATUSES.map((s) => (
                               <option key={s} value={s}>
@@ -1191,10 +1277,12 @@ export default function CrmAdmin({ lang }) {
                             className="crm-admin-notes"
                             key={`${row.id}-notes-${row.notes || ''}`}
                             defaultValue={row.notes || ''}
-                            placeholder={t.notesPlaceholder}
+                            placeholder={canWrite ? t.notesPlaceholder : ''}
                             rows={2}
                             aria-label={`${t.notes} ${row.id}`}
+                            readOnly={!canWrite}
                             onBlur={(e) => {
+                              if (!canWrite) return
                               const next = e.target.value.trim() || null
                               const prev = row.notes || null
                               if (next !== prev) {
@@ -1356,6 +1444,7 @@ export default function CrmAdmin({ lang }) {
                               handleLeadStatus(row.id, e.target.value)
                             }
                             aria-label={`${t.status} ${row.id}`}
+                            disabled={!canWrite}
                           >
                             {LEAD_STATUSES.map((s) => (
                               <option key={s} value={s}>
@@ -1369,10 +1458,12 @@ export default function CrmAdmin({ lang }) {
                             className="crm-admin-notes"
                             key={`${row.id}-notes-${row.notes || ''}`}
                             defaultValue={row.notes || ''}
-                            placeholder={t.notesPlaceholder}
+                            placeholder={canWrite ? t.notesPlaceholder : ''}
                             rows={2}
                             aria-label={`${t.notes} ${row.id}`}
+                            readOnly={!canWrite}
                             onBlur={(e) => {
+                              if (!canWrite) return
                               const next = e.target.value.trim() || null
                               const prev = row.notes || null
                               if (next !== prev) {

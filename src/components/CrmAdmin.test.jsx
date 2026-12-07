@@ -1,5 +1,12 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import CrmAdmin from './CrmAdmin'
 import {
@@ -1352,5 +1359,211 @@ describe('CrmAdmin', () => {
     expect(
       screen.getByRole('combobox', { name: new RegExp(`Status ${lead.id}`) })
     ).toHaveValue('new')
+  })
+
+  it('locks status and notes for a readonly /me role and skips PATCH', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    sessionStorage.setItem('pixellayer-admin-token', 'ro-secret')
+    const quote = {
+      id: 'a1111111-1111-4111-8111-111111111111',
+      createdAt: '2026-10-01T00:00:00.000Z',
+      projectType: 'landing',
+      min: 100,
+      max: 200,
+      status: 'draft',
+      notes: 'Keep',
+    }
+    const lead = {
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      createdAt: '2026-10-02T00:00:00.000Z',
+      name: 'Read Only',
+      email: 'ro@example.com',
+      source: 'landing',
+      status: 'new',
+      notes: 'View',
+    }
+    globalThis.fetch = vi.fn(async (url, init) => {
+      const path = String(url)
+      if (path.includes('/api/v1/me')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              auth: 'bearer',
+              role: 'readonly',
+              permissions: {
+                list: true,
+                write: false,
+                backup: false,
+                audit: false,
+              },
+            }),
+        }
+      }
+      if (init?.method === 'PATCH') {
+        return {
+          ok: false,
+          status: 403,
+          text: async () => JSON.stringify({ error: 'Forbidden' }),
+        }
+      }
+      if (path.includes('/leads')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ items: [lead], total: 1 }),
+        }
+      }
+      if (path.includes('/quotes')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ items: [quote], total: 1 }),
+        }
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({ totalQuotes: 1, totalLeads: 1, quotesByStatus: {} }),
+      }
+    })
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    expect(await screen.findByTestId('crm-role')).toHaveTextContent(
+      /Role:\s*readonly/i
+    )
+    expect(
+      screen.getByText(/Read-only token — status and notes are view-only/i)
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: 'Quotes' }))
+    const qStatus = await screen.findByRole('combobox', {
+      name: new RegExp(`Status ${quote.id}`),
+    })
+    expect(qStatus).toBeDisabled()
+    const qNotes = screen.getByRole('textbox', {
+      name: new RegExp(`Notes ${quote.id}`),
+    })
+    expect(qNotes).toHaveAttribute('readOnly')
+    fireEvent.change(qStatus, { target: { value: 'sent' } })
+    fireEvent.blur(qNotes, { target: { value: 'Hacked' } })
+    expect(
+      globalThis.fetch.mock.calls.some((call) => call[1]?.method === 'PATCH')
+    ).toBe(false)
+
+    await user.click(screen.getByRole('tab', { name: 'Leads' }))
+    const lStatus = await screen.findByRole('combobox', {
+      name: new RegExp(`Status ${lead.id}`),
+    })
+    const lNotes = screen.getByRole('textbox', {
+      name: new RegExp(`Notes ${lead.id}`),
+    })
+    expect(lStatus).toBeDisabled()
+    expect(lNotes).toHaveAttribute('readOnly')
+    fireEvent.change(lStatus, { target: { value: 'contacted' } })
+    fireEvent.blur(lNotes, { target: { value: 'Nope' } })
+    expect(
+      globalThis.fetch.mock.calls.some((call) => call[1]?.method === 'PATCH')
+    ).toBe(false)
+  })
+
+  it('locks writes when /me is unauthorized', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    sessionStorage.setItem('pixellayer-admin-token', 'bad')
+    const quote = {
+      id: 'a1111111-1111-4111-8111-111111111111',
+      createdAt: '2026-10-01T00:00:00.000Z',
+      projectType: 'landing',
+      min: 1,
+      max: 2,
+      status: 'draft',
+    }
+    globalThis.fetch = vi.fn(async (url) => {
+      const path = String(url)
+      if (path.includes('/api/v1/me')) {
+        return {
+          ok: false,
+          status: 401,
+          text: async () => JSON.stringify({ error: 'Unauthorized' }),
+        }
+      }
+      if (path.includes('/quotes')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ items: [quote], total: 1 }),
+        }
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            items: [],
+            total: 0,
+            totalQuotes: 1,
+            totalLeads: 0,
+          }),
+      }
+    })
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(await screen.findByRole('tab', { name: 'Quotes' }))
+    await waitFor(() => {
+      expect(
+        screen.getByRole('combobox', {
+          name: new RegExp(`Status ${quote.id}`),
+        })
+      ).toBeDisabled()
+    })
+    expect(screen.queryByTestId('crm-role')).not.toBeInTheDocument()
+    expect(
+      screen.getByText(/Read-only token — status and notes are view-only/i)
+    ).toBeInTheDocument()
+  })
+
+  it('shows the live role from /me for admin tokens', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    sessionStorage.setItem('pixellayer-admin-token', 'admin-secret')
+    globalThis.fetch = vi.fn(async (url) => {
+      const path = String(url)
+      if (path.includes('/api/v1/me')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              auth: 'bearer',
+              role: 'admin',
+              permissions: {
+                list: true,
+                write: true,
+                backup: true,
+                audit: true,
+              },
+            }),
+        }
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            items: [],
+            total: 0,
+            totalQuotes: 0,
+            totalLeads: 0,
+          }),
+      }
+    })
+    render(<CrmAdmin lang="zh" />)
+    expect(await screen.findByTestId('crm-role')).toHaveTextContent(
+      /角色:\s*admin/
+    )
+    expect(
+      screen.queryByText(/只读令牌 — 状态与备注仅可查看/)
+    ).not.toBeInTheDocument()
   })
 })
