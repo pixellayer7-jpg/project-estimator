@@ -212,9 +212,15 @@ export default function CrmAdmin({ lang }) {
         tokenLabel: 'Bearer token',
         save: 'Save token',
         refresh: 'Refresh all',
+        retry: 'Retry',
         noApi:
           'No API URL at build time — running demo CRM so the public walkthrough still works.',
         unauthorized: 'Unauthorized — check your token.',
+        forbidden:
+          'Forbidden — this token cannot perform that action (check role / permissions).',
+        networkError:
+          'Could not reach the API — check the URL, CORS, and your connection.',
+        serverError: 'API error — try again in a moment.',
         roleLabel: 'Role',
         readonlyHint:
           'Read-only token — status and notes are view-only. Export and filters still work.',
@@ -227,6 +233,9 @@ export default function CrmAdmin({ lang }) {
         emptyQuotes: 'No quotes yet.',
         emptyLeads: 'No leads yet.',
         emptyAudit: 'No audit events yet.',
+        emptyNeedToken: 'Save a Bearer token to load the live pipeline.',
+        emptyFiltered: 'No rows match this filter or search.',
+        emptyLoadFailed: 'Could not load this list. Use Retry above.',
         auditHint:
           'Read-only log of successful PATCH and backup downloads. Live mode needs an admin token (audit permission).',
         auditForbidden:
@@ -288,8 +297,12 @@ export default function CrmAdmin({ lang }) {
         tokenLabel: 'Bearer 令牌',
         save: '保存令牌',
         refresh: '刷新全部',
+        retry: '重试',
         noApi: '构建时未配置 API 地址 — 已自动启用演示 CRM，公开走查仍可用。',
         unauthorized: '未授权 — 请检查令牌。',
+        forbidden: '无权限 — 当前令牌不能执行该操作（请检查角色/权限）。',
+        networkError: '无法连接 API — 请检查地址、CORS 与网络。',
+        serverError: 'API 出错 — 请稍后再试。',
         roleLabel: '角色',
         readonlyHint: '只读令牌 — 状态与备注仅可查看。导出与筛选仍可用。',
         tabStats: '统计',
@@ -301,6 +314,9 @@ export default function CrmAdmin({ lang }) {
         emptyQuotes: '暂无报价。',
         emptyLeads: '暂无线索。',
         emptyAudit: '暂无审计事件。',
+        emptyNeedToken: '请先保存 Bearer 令牌以加载线上商机。',
+        emptyFiltered: '没有符合当前筛选或搜索的行。',
+        emptyLoadFailed: '列表加载失败。请使用上方「重试」。',
         auditHint:
           '只读日志：成功的 PATCH 与备份下载。线上模式需要管理员令牌（audit 权限）。',
         auditForbidden: '无权限 — 审计需要管理员令牌（crm/readonly 不可）。',
@@ -836,18 +852,96 @@ export default function CrmAdmin({ lang }) {
     applyDemoState(resetCrmDemoState())
   }
 
-  const errMsg =
-    error.includes('401') || error.toLowerCase().includes('unauthorized')
-      ? t.unauthorized
-      : error
+  function mapLiveError(raw, { audit = false } = {}) {
+    const msg = String(raw || '')
+    const lower = msg.toLowerCase()
+    if (msg.includes('401') || lower.includes('unauthorized')) {
+      return t.unauthorized
+    }
+    if (msg.includes('403') || lower.includes('forbidden')) {
+      return audit ? t.auditForbidden : t.forbidden
+    }
+    if (
+      lower.includes('failed to fetch') ||
+      lower.includes('networkerror') ||
+      lower.includes('load failed') ||
+      lower.includes('network request failed')
+    ) {
+      return t.networkError
+    }
+    if (/\bHTTP 5\d\d\b/.test(msg) || /\b50[0-9]\b/.test(msg)) {
+      return t.serverError
+    }
+    return msg
+  }
 
-  const auditErrMsg =
-    auditError.includes('403') || auditError.toLowerCase().includes('forbidden')
-      ? t.auditForbidden
-      : auditError.includes('401') ||
-          auditError.toLowerCase().includes('unauthorized')
-        ? t.unauthorized
-        : auditError
+  async function handleRetry() {
+    if (useDemo || !apiBase) return
+    setError('')
+    setAuditError('')
+    setLoading(true)
+    try {
+      applyLive(await fetchLive())
+      if (token.trim()) {
+        try {
+          setMe(normalizeMe(await getMe(apiBase, token.trim())))
+          setMeLoadedKey(`${apiBase}\n${token.trim()}\nme`)
+        } catch (e) {
+          setMe({
+            auth: 'bearer',
+            role: null,
+            permissions: {
+              list: false,
+              write: false,
+              backup: false,
+              audit: false,
+            },
+          })
+          setMeLoadedKey(`${apiBase}\n${token.trim()}\nme`)
+          setError(errorMessage(e))
+        }
+      }
+      if (tab === 'audit' && token.trim()) {
+        try {
+          const page = await listAuditRecent(apiBase, token.trim(), PAGE_SIZE, {
+            offset: auditOffset,
+            action: auditAction || undefined,
+          })
+          setAudits(Array.isArray(page.items) ? page.items : [])
+          setAuditTotal(Number(page.total) || 0)
+          setAuditError('')
+          setAuditLoadedKey(
+            `${apiBase}\n${token}\n${auditAction}\n${auditOffset}`
+          )
+        } catch (e) {
+          setAudits([])
+          setAuditTotal(0)
+          setAuditError(errorMessage(e))
+        }
+      }
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function emptyQuotesMessage() {
+    if (!useDemo && error) return t.emptyLoadFailed
+    if (!useDemo && !token.trim()) return t.emptyNeedToken
+    if (quoteStatus || quoteQ.trim()) return t.emptyFiltered
+    return t.emptyQuotes
+  }
+
+  function emptyLeadsMessage() {
+    if (!useDemo && error) return t.emptyLoadFailed
+    if (!useDemo && !token.trim()) return t.emptyNeedToken
+    if (leadStatus || leadQ.trim()) return t.emptyFiltered
+    return t.emptyLeads
+  }
+
+  const errMsg = mapLiveError(error)
+  const auditErrMsg = mapLiveError(auditError, { audit: true })
 
   function formatAuditDetail(detail) {
     if (detail == null) return '—'
@@ -1078,9 +1172,17 @@ export default function CrmAdmin({ lang }) {
         </div>
 
         {error && !useDemo ? (
-          <p className="crm-admin-error" role="alert">
-            {errMsg}
-          </p>
+          <div className="crm-admin-error-row" role="alert">
+            <p className="crm-admin-error">{errMsg}</p>
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={handleRetry}
+              disabled={busy}
+            >
+              {t.retry}
+            </button>
+          </div>
         ) : null}
 
         {tab === 'stats' && stats ? (
@@ -1224,7 +1326,7 @@ export default function CrmAdmin({ lang }) {
               </div>
             </div>
             {quotes.length === 0 && !busy ? (
-              <p>{t.emptyQuotes}</p>
+              <p>{emptyQuotesMessage()}</p>
             ) : (
               <div className="crm-admin-table-wrap">
                 <table className="crm-admin-table">
@@ -1407,7 +1509,7 @@ export default function CrmAdmin({ lang }) {
               </div>
             </div>
             {leads.length === 0 && !busy ? (
-              <p>{t.emptyLeads}</p>
+              <p>{emptyLeadsMessage()}</p>
             ) : (
               <div className="crm-admin-table-wrap">
                 <table className="crm-admin-table">
@@ -1527,9 +1629,17 @@ export default function CrmAdmin({ lang }) {
               </div>
             </div>
             {auditErrMsg && !useDemo ? (
-              <p className="crm-admin-error" role="alert">
-                {auditErrMsg}
-              </p>
+              <div className="crm-admin-error-row" role="alert">
+                <p className="crm-admin-error">{auditErrMsg}</p>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={handleRetry}
+                  disabled={busy || !token.trim()}
+                >
+                  {t.retry}
+                </button>
+              </div>
             ) : null}
             {audits.length === 0 && !busy && !auditErrMsg ? (
               <p>{t.emptyAudit}</p>

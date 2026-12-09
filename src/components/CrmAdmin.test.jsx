@@ -109,7 +109,9 @@ describe('CrmAdmin', () => {
       }),
       'nobody-match-xyz'
     )
-    expect(screen.getByText('No leads yet.')).toBeInTheDocument()
+    expect(
+      screen.getByText('No rows match this filter or search.')
+    ).toBeInTheDocument()
     await user.clear(
       screen.getByRole('searchbox', {
         name: /Search name, email, or quoteRef/i,
@@ -128,7 +130,9 @@ describe('CrmAdmin', () => {
       name: /Search quoteRef or id/i,
     })
     await user.type(quoteSearch, 'zzzz-no-quote')
-    expect(screen.getByText('No quotes yet.')).toBeInTheDocument()
+    expect(
+      screen.getByText('No rows match this filter or search.')
+    ).toBeInTheDocument()
   })
 
   it('loads demo data when switching from live mode', async () => {
@@ -1060,10 +1064,120 @@ describe('CrmAdmin', () => {
     const user = userEvent.setup()
     render(<CrmAdmin lang="en" />)
     await user.click(screen.getByRole('tab', { name: 'Quotes' }))
-    expect(screen.getByText('No quotes yet.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Save a Bearer token to load the live pipeline.')
+    ).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Leads' }))
-    expect(screen.getByText('No leads yet.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Save a Bearer token to load the live pipeline.')
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Refresh all' })).toBeDisabled()
+  })
+
+  it('maps network errors with Retry and recovers on click', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    sessionStorage.setItem('pixellayer-admin-token', 'secret')
+    let calls = 0
+    globalThis.fetch = vi.fn(async (url) => {
+      const path = String(url)
+      calls += 1
+      if (calls <= 3 && !path.includes('/api/v1/me')) {
+        throw new TypeError('Failed to fetch')
+      }
+      if (path.includes('/api/v1/me')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              auth: 'bearer',
+              role: 'crm',
+              permissions: {
+                list: true,
+                write: true,
+                backup: false,
+                audit: false,
+              },
+            }),
+        }
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            items: [],
+            total: 0,
+            totalQuotes: 0,
+            totalLeads: 0,
+            quotesByStatus: {},
+            grain: 'day',
+            days: 14,
+            quotes: [],
+            leads: [],
+          }),
+      }
+    })
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    expect(
+      await screen.findByText(
+        /Could not reach the API — check the URL, CORS, and your connection/
+      )
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('Total quotes')).toBeInTheDocument()
+    expect(
+      screen.queryByText(/Could not reach the API/)
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows filtered empty copy when live search matches nothing', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    sessionStorage.setItem('pixellayer-admin-token', 'secret')
+    globalThis.fetch = vi.fn(async (url) => {
+      const path = String(url)
+      if (path.includes('/api/v1/me')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              auth: 'bearer',
+              role: 'admin',
+              permissions: {
+                list: true,
+                write: true,
+                backup: true,
+                audit: true,
+              },
+            }),
+        }
+      }
+      if (path.includes('/quotes') || path.includes('/leads')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ items: [], total: 0 }),
+        }
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({ totalQuotes: 0, totalLeads: 0, quotesByStatus: {} }),
+      }
+    })
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(await screen.findByRole('tab', { name: 'Quotes' }))
+    await user.type(
+      screen.getByRole('searchbox', { name: /Search quoteRef or id/i }),
+      'zzz-no-match'
+    )
+    expect(
+      await screen.findByText('No rows match this filter or search.')
+    ).toBeInTheDocument()
   })
 
   it('toggles back to live API and reports a non-Error refresh failure', async () => {
@@ -1521,6 +1635,137 @@ describe('CrmAdmin', () => {
     expect(screen.queryByTestId('crm-role')).not.toBeInTheDocument()
     expect(
       screen.getByText(/Read-only token — status and notes are view-only/i)
+    ).toBeInTheDocument()
+  })
+
+  it('maps forbidden and 5xx live errors', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    sessionStorage.setItem('pixellayer-admin-token', 'secret')
+    globalThis.fetch = vi.fn(async (url) => {
+      const path = String(url)
+      if (path.includes('/api/v1/me')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              auth: 'bearer',
+              role: 'crm',
+              permissions: {
+                list: true,
+                write: true,
+                backup: false,
+                audit: false,
+              },
+            }),
+        }
+      }
+      return {
+        ok: false,
+        status: 403,
+        text: async () => JSON.stringify({ error: 'Forbidden' }),
+      }
+    })
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    expect(
+      await screen.findByText(
+        /Forbidden — this token cannot perform that action/
+      )
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Quotes' }))
+    expect(
+      screen.getByText('Could not load this list. Use Retry above.')
+    ).toBeInTheDocument()
+
+    cleanup()
+    sessionStorage.setItem('pixellayer-admin-token', 'secret')
+    globalThis.fetch = vi.fn(async () => ({
+      ok: false,
+      status: 502,
+      text: async () => '<html>',
+    }))
+    render(<CrmAdmin lang="en" />)
+    expect(
+      await screen.findByText('API error — try again in a moment.')
+    ).toBeInTheDocument()
+  })
+
+  it('retries audit after a forbidden audit response', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    sessionStorage.setItem('pixellayer-admin-token', 'crm-token')
+    let auditCalls = 0
+    globalThis.fetch = vi.fn(async (url) => {
+      const path = String(url)
+      if (path.includes('/api/v1/me')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              auth: 'bearer',
+              role: 'crm',
+              permissions: {
+                list: true,
+                write: true,
+                backup: false,
+                audit: false,
+              },
+            }),
+        }
+      }
+      if (path.includes('/audit')) {
+        auditCalls += 1
+        if (auditCalls === 1) {
+          return {
+            ok: false,
+            status: 403,
+            text: async () => JSON.stringify({ error: 'Forbidden' }),
+          }
+        }
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              items: [
+                {
+                  id: 'aud-1',
+                  createdAt: '2026-12-01T00:00:00.000Z',
+                  action: 'quote.patch',
+                  resourceType: 'quote',
+                  resourceId: 'a1111111-1111-4111-8111-111111111111',
+                  role: 'admin',
+                  detail: 'ok',
+                },
+              ],
+              total: 1,
+            }),
+        }
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            items: [],
+            total: 0,
+            totalQuotes: 0,
+            totalLeads: 0,
+          }),
+      }
+    })
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(await screen.findByRole('tab', { name: 'Audit' }))
+    expect(
+      await screen.findByText(
+        /Forbidden — audit requires an admin token \(not crm\/readonly\)/
+      )
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(
+      await screen.findByRole('cell', { name: 'quote.patch' })
     ).toBeInTheDocument()
   })
 

@@ -1126,6 +1126,20 @@ input:focus-visible {
   margin: 0 0 0.75rem;
 }
 
+.crm-admin-error-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.crm-admin-error-row .crm-admin-error {
+  margin-bottom: 0;
+  flex: 1;
+  min-width: 12rem;
+}
+
 .crm-admin-error,
 .quote-admin-error {
   color: #f87171;

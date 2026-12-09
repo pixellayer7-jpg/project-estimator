@@ -4,6 +4,20 @@
  */
 export const changelogEntries = [
   {
+    version: '2.7.26',
+    date: '2026-12-09',
+    titleEn: 'CRM empty states, clearer errors, Retry',
+    titleZh: 'CRM 空态、错误文案与重试',
+    highlightsEn: [
+      'Empty copy for missing token, filters, and failed loads',
+      'Maps network / 403 / 5xx errors; Retry button next to the alert',
+    ],
+    highlightsZh: [
+      '区分无令牌、筛选无结果、加载失败的空态文案',
+      '网络 / 403 / 5xx 错误映射；错误旁提供「重试」',
+    ],
+  },
+  {
     version: '2.7.25',
     date: '2026-12-07',
     titleEn: 'CRM readonly role UI',
