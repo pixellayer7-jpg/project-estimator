@@ -19,6 +19,7 @@ import {
   openSowPrintWindow,
 } from '../utils/sowGenerator'
 import { openDepositInvoiceWindow } from '../utils/invoiceGenerator'
+import { downloadProposalEvidencePack } from '../utils/proposalPdfEvidence'
 import {
   buildPortalQuoteUrl,
   buildProposalUrl,
@@ -84,6 +85,9 @@ const STRINGS_EN = {
   printSowAria: 'Open print-ready proposal HTML (Save as PDF from browser)',
   printInvoice: 'Deposit invoice',
   printInvoiceAria: 'Open deposit invoice draft for print / Save as PDF',
+  downloadPdfEvidence: 'Download PDF evidence',
+  downloadPdfEvidenceAria:
+    'Download proposal + invoice HTML files — open each and Save as PDF (OPT / interview evidence)',
   printPdf: 'Print / Save as PDF',
   printAria:
     'Open print dialog to save or print the estimate (uses your browser)',
@@ -167,6 +171,9 @@ const STRINGS_ZH = {
   printSowAria: '打开可打印的提案 HTML（浏览器另存为 PDF）',
   printInvoice: '定金发票',
   printInvoiceAria: '打开定金发票草案以便打印 / 另存为 PDF',
+  downloadPdfEvidence: '下载 PDF 证据包',
+  downloadPdfEvidenceAria:
+    '下载提案 + 发票 HTML；打开后用浏览器另存为 PDF（OPT / 面试证据）',
   printPdf: '打印 / 另存为 PDF',
   printAria: '打开打印对话框，可将估算另存为 PDF 或打印（由浏览器完成）',
   portalPreview: '预览客户状态页',
@@ -504,6 +511,36 @@ export default function Calculator({ lang = 'en', onHydratedLang }) {
       max,
       quoteRef,
       clientName,
+    })
+  }
+
+  function handleDownloadPdfEvidence() {
+    const type = projectTypes.find((p) => p.id === projectType)
+    const projectTypeLabel = type
+      ? isEn(lang)
+        ? type.labelEn
+        : type.labelZh
+      : projectType
+    downloadProposalEvidencePack({
+      sowParams: {
+        lang,
+        projectTypeId: projectType,
+        addOnIds,
+        extraSections,
+        min,
+        max,
+        quoteRef,
+        clientName,
+        dates: buildQuoteSchedule({ projectType, addOnIds }),
+      },
+      invoiceParams: {
+        lang,
+        projectTypeLabel,
+        min,
+        max,
+        quoteRef,
+        clientName,
+      },
     })
   }
 
@@ -848,6 +885,14 @@ export default function Calculator({ lang = 'en', onHydratedLang }) {
               aria-label={t.printInvoiceAria}
             >
               {t.printInvoice}
+            </button>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={handleDownloadPdfEvidence}
+              aria-label={t.downloadPdfEvidenceAria}
+            >
+              {t.downloadPdfEvidence}
             </button>
             <button
               type="button"

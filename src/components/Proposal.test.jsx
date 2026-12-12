@@ -150,6 +150,21 @@ describe('Proposal', () => {
       screen.getByRole('button', { name: 'Print / Save as PDF' })
     )
     expect(print).toHaveBeenCalled()
+    await user.click(
+      screen.getByRole('button', {
+        name: /Download print-ready HTML for this tab/i,
+      })
+    )
+    expect(downloads.some((name) => name.endsWith('.html'))).toBe(true)
+    await user.click(screen.getByRole('tab', { name: 'Deposit invoice' }))
+    await user.click(
+      screen.getByRole('button', {
+        name: /Download print-ready HTML for this tab/i,
+      })
+    )
+    expect(
+      downloads.filter((name) => name.includes('pixelayer-invoice')).length
+    ).toBeGreaterThan(0)
     await user.click(screen.getByRole('button', { name: /Accept this scope/i }))
     await user.click(
       screen.getByRole('button', { name: 'Download engagement JSON' })

@@ -165,13 +165,19 @@ describe('Calculator', () => {
     )
     await user.click(
       screen.getByRole('button', {
+        name: /Download proposal \+ invoice HTML files/i,
+      })
+    )
+    await user.click(
+      screen.getByRole('button', {
         name: /Open print dialog to save or print the estimate/i,
       })
     )
-    expect(downloads).toEqual([
-      'pixellayer-quote-summary.txt',
-      'pixelayer-sow-draft.md',
-    ])
+    expect(downloads[0]).toBe('pixellayer-quote-summary.txt')
+    expect(downloads[1]).toBe('pixelayer-sow-draft.md')
+    expect(downloads[2]).toMatch(/^pixelayer-proposal-.+\.html$/)
+    expect(downloads[3]).toMatch(/^pixelayer-invoice-.+\.html$/)
+    expect(downloads).toHaveLength(4)
     expect(opened.document.write).toHaveBeenCalledWith(
       expect.stringContaining('Statement of Work')
     )

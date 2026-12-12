@@ -23,6 +23,10 @@ import {
   buildProposalUrl,
   buildQuoteSchedule,
 } from '../utils/portalFromQuote'
+import {
+  downloadInvoicePdfReady,
+  downloadSowPdfReady,
+} from '../utils/proposalPdfEvidence'
 
 function clientLabel(clientName, en) {
   const name = String(clientName ?? '')
@@ -144,6 +148,9 @@ export default function Proposal({
         accept: 'Accept this scope',
         accepted: 'Scope accepted',
         print: 'Print / Save as PDF',
+        downloadPdf: 'Download PDF-ready file',
+        downloadPdfAria:
+          'Download print-ready HTML for this tab — open and Save as PDF',
         copy: 'Copy share link',
         copied: 'Link copied',
         copyFail: 'Copy failed',
@@ -200,6 +207,8 @@ export default function Proposal({
         accept: '接受此范围',
         accepted: '范围已接受',
         print: '打印 / 另存为 PDF',
+        downloadPdf: '下载 PDF 就绪文件',
+        downloadPdfAria: '下载本页可打印 HTML — 打开后另存为 PDF',
         copy: '复制分享链接',
         copied: '链接已复制',
         copyFail: '复制失败',
@@ -275,6 +284,31 @@ export default function Proposal({
       setCopyState('fail')
     }
     window.setTimeout(() => setCopyState('idle'), 2000)
+  }
+
+  function handleDownloadPdfReady() {
+    if (tab === 'invoice') {
+      downloadInvoicePdfReady({
+        lang,
+        projectTypeLabel: model.typeLabel,
+        min: model.min,
+        max: model.max,
+        quoteRef: model.quoteRef,
+        clientName: model.clientName,
+      })
+      return
+    }
+    downloadSowPdfReady({
+      lang,
+      projectTypeId: model.projectType,
+      addOnIds: model.addOnIds,
+      extraSections: model.extraSections,
+      min: model.min,
+      max: model.max,
+      quoteRef: model.quoteRef,
+      clientName: model.clientName,
+      dates: model.schedule,
+    })
   }
 
   const addOnsText = model.addOnLabels.length
@@ -637,6 +671,14 @@ export default function Proposal({
             onClick={() => window.print()}
           >
             {t.print}
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={handleDownloadPdfReady}
+            aria-label={t.downloadPdfAria}
+          >
+            {t.downloadPdf}
           </button>
           <button
             type="button"

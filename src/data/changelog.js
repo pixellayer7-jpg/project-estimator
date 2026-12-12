@@ -4,6 +4,20 @@
  */
 export const changelogEntries = [
   {
+    version: '2.8.0',
+    date: '2026-12-11',
+    titleEn: 'One-click PDF-ready proposal evidence',
+    titleZh: '一键下载 PDF 就绪提案证据',
+    highlightsEn: [
+      'Calculator: Download PDF evidence packs proposal + deposit invoice as print-ready HTML',
+      'Proposal: Download PDF-ready file for the active SOW or invoice tab (open → Save as PDF)',
+    ],
+    highlightsZh: [
+      '计算器：一键下载提案 + 定金发票可打印 HTML 证据包',
+      '提案页：按当前 SOW/发票页下载 PDF 就绪文件（打开后另存为 PDF）',
+    ],
+  },
+  {
     version: '2.7.27',
     date: '2026-12-11',
     titleEn: 'Stabilize CRM live-copy coverage for CI',
