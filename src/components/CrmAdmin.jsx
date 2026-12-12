@@ -41,6 +41,11 @@ import {
   patchDemoQuoteStatus,
   resetCrmDemoState,
 } from '../utils/crmDemoStore'
+import {
+  emptyCrmListMessage,
+  mapLiveError,
+  normalizeMe,
+} from '../utils/crmLiveCopy'
 
 const TOKEN_KEY = 'pixellayer-admin-token'
 const QUOTE_STATUSES = ['draft', 'sent', 'accepted', 'declined']
@@ -86,34 +91,6 @@ function detectForcedDemo() {
     return new URLSearchParams(window.location.search).get('demo') === '1'
   } catch {
     return false
-  }
-}
-
-/** Normalize `GET /api/v1/me`; missing permissions → allow write (open / legacy). */
-function normalizeMe(json) {
-  if (!json || typeof json !== 'object') return null
-  const perms = json.permissions
-  if (!perms || typeof perms !== 'object') {
-    return {
-      auth: json.auth ?? 'bearer',
-      role: json.role ?? null,
-      permissions: {
-        list: true,
-        write: true,
-        backup: false,
-        audit: false,
-      },
-    }
-  }
-  return {
-    auth: json.auth ?? 'bearer',
-    role: json.role ?? null,
-    permissions: {
-      list: Boolean(perms.list),
-      write: Boolean(perms.write),
-      backup: Boolean(perms.backup),
-      audit: Boolean(perms.audit),
-    },
   }
 }
 
@@ -852,29 +829,6 @@ export default function CrmAdmin({ lang }) {
     applyDemoState(resetCrmDemoState())
   }
 
-  function mapLiveError(raw, { audit = false } = {}) {
-    const msg = String(raw || '')
-    const lower = msg.toLowerCase()
-    if (msg.includes('401') || lower.includes('unauthorized')) {
-      return t.unauthorized
-    }
-    if (msg.includes('403') || lower.includes('forbidden')) {
-      return audit ? t.auditForbidden : t.forbidden
-    }
-    if (
-      lower.includes('failed to fetch') ||
-      lower.includes('networkerror') ||
-      lower.includes('load failed') ||
-      lower.includes('network request failed')
-    ) {
-      return t.networkError
-    }
-    if (/\bHTTP 5\d\d\b/.test(msg) || /\b50[0-9]\b/.test(msg)) {
-      return t.serverError
-    }
-    return msg
-  }
-
   async function handleRetry() {
     if (useDemo || !apiBase) return
     setError('')
@@ -927,21 +881,33 @@ export default function CrmAdmin({ lang }) {
   }
 
   function emptyQuotesMessage() {
-    if (!useDemo && error) return t.emptyLoadFailed
-    if (!useDemo && !token.trim()) return t.emptyNeedToken
-    if (quoteStatus || quoteQ.trim()) return t.emptyFiltered
-    return t.emptyQuotes
+    return emptyCrmListMessage({
+      useDemo,
+      error,
+      hasToken: Boolean(token.trim()),
+      filtered: Boolean(quoteStatus || quoteQ.trim()),
+      emptyDefault: t.emptyQuotes,
+      emptyNeedToken: t.emptyNeedToken,
+      emptyFiltered: t.emptyFiltered,
+      emptyLoadFailed: t.emptyLoadFailed,
+    })
   }
 
   function emptyLeadsMessage() {
-    if (!useDemo && error) return t.emptyLoadFailed
-    if (!useDemo && !token.trim()) return t.emptyNeedToken
-    if (leadStatus || leadQ.trim()) return t.emptyFiltered
-    return t.emptyLeads
+    return emptyCrmListMessage({
+      useDemo,
+      error,
+      hasToken: Boolean(token.trim()),
+      filtered: Boolean(leadStatus || leadQ.trim()),
+      emptyDefault: t.emptyLeads,
+      emptyNeedToken: t.emptyNeedToken,
+      emptyFiltered: t.emptyFiltered,
+      emptyLoadFailed: t.emptyLoadFailed,
+    })
   }
 
-  const errMsg = mapLiveError(error)
-  const auditErrMsg = mapLiveError(auditError, { audit: true })
+  const errMsg = mapLiveError(error, t)
+  const auditErrMsg = mapLiveError(auditError, t, { audit: true })
 
   function formatAuditDetail(detail) {
     if (detail == null) return '—'

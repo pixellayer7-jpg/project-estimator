@@ -4,6 +4,18 @@
  */
 export const changelogEntries = [
   {
+    version: '2.7.27',
+    date: '2026-12-11',
+    titleEn: 'Stabilize CRM live-copy coverage for CI',
+    titleZh: '稳定 CRM 线上文案覆盖率（修 CI）',
+    highlightsEn: [
+      'Extract `crmLiveCopy` helpers with unit tests so function coverage stays at 100% on CI',
+    ],
+    highlightsZh: [
+      '抽出 `crmLiveCopy` 并加单测，避免 CI 上函数覆盖率偶发跌破 100%',
+    ],
+  },
+  {
     version: '2.7.26',
     date: '2026-12-09',
     titleEn: 'CRM empty states, clearer errors, Retry',
