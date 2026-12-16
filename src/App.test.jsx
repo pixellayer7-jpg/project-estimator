@@ -117,6 +117,138 @@ describe('App', () => {
     ).toBeInTheDocument()
   })
 
+  it('hydrates ?portal=quote from live API when VITE_QUOTE_API_URL is set', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    const loadId = 'aaaaaaaa-bbbb-4ccc-8aaa-eeeeeeeeeeee'
+    window.history.replaceState({}, '', `/?portal=quote&ref=${loadId}`)
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          id: loadId,
+          projectType: 'website',
+          addOnIds: ['i18n'],
+          extraSections: '2',
+          min: 2100,
+          max: 3600,
+          lang: 'en',
+          quoteRef: loadId,
+        }),
+    })
+    render(<App />)
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Company / Agency Website',
+      })
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Live quote \(API\)/i)).toBeInTheDocument()
+    expect(screen.getByText('$2,100 – $3,600 USD')).toBeInTheDocument()
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      `https://api.example.com/api/v1/quotes/${loadId}`,
+      expect.objectContaining({ method: 'GET' })
+    )
+  })
+
+  it('falls back to URL quote when live portal API fails', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    const loadId = 'aaaaaaaa-bbbb-4ccc-8bbb-eeeeeeeeeeee'
+    window.history.replaceState(
+      {},
+      '',
+      `/?portal=quote&type=landing&ref=${loadId}`
+    )
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      text: async () => JSON.stringify({ error: 'Not found' }),
+    })
+    render(<App />)
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Landing Page',
+      })
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Live quote failed/i)).toBeInTheDocument()
+    expect(screen.getByText(/From your quote/i)).toBeInTheDocument()
+  })
+
+  it('shows Chinese loading status while live portal fetch is in flight', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    const loadId = 'aaaaaaaa-bbbb-4ccc-8eee-eeeeeeeeeeee'
+    window.history.replaceState({}, '', `/?portal=quote&ref=${loadId}&lang=zh`)
+    let resolveFetch
+    globalThis.fetch = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve
+        })
+    )
+    render(<App />)
+    expect(
+      await screen.findByText(/正在从报价 API 加载客户门户/i)
+    ).toBeInTheDocument()
+    resolveFetch({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          id: loadId,
+          projectType: 'landing',
+          addOnIds: [],
+          extraSections: '0',
+          min: 800,
+          max: 1200,
+          lang: 'zh',
+          quoteRef: loadId,
+        }),
+    })
+    expect(await screen.findByText(/线上报价（API）/i)).toBeInTheDocument()
+  })
+
+  it('shows Chinese fallback copy and applies snapshot lang from live portal', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    const loadId = 'aaaaaaaa-bbbb-4ccc-8ccc-eeeeeeeeeeee'
+    window.history.replaceState({}, '', `/?portal=quote&ref=${loadId}&lang=zh`)
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          id: loadId,
+          projectType: 'landing',
+          addOnIds: [],
+          extraSections: '0',
+          min: 800,
+          max: 1200,
+          lang: 'zh',
+          quoteRef: loadId,
+        }),
+    })
+    render(<App />)
+    expect(await screen.findByText(/线上报价（API）/i)).toBeInTheDocument()
+    expect(document.documentElement.lang).toBe('zh-CN')
+  })
+
+  it('shows Chinese copy when live portal fetch fails', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    const loadId = 'aaaaaaaa-bbbb-4ccc-8ddd-ffffffffeeee'
+    window.history.replaceState(
+      {},
+      '',
+      `/?portal=quote&type=landing&ref=${loadId}&lang=zh`
+    )
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+      text: async () => JSON.stringify({ error: 'Server error' }),
+    })
+    render(<App />)
+    expect(await screen.findByText(/线上报价加载失败/i)).toBeInTheDocument()
+  })
+
   it('routes ?proposal=sow from calculator query params', async () => {
     window.history.replaceState(
       {},

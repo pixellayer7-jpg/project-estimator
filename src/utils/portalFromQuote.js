@@ -111,9 +111,12 @@ export function resolveQuoteInputFromLocation(search = window.location.search) {
   const parsed = parseCalculatorUrlParams(search)
   const stored = loadEstimatorForm()
   const refParam = params.get('ref')
+  const loadParam = params.get('load')
   const quoteRef = QUOTE_UUID_RE.test(refParam || '')
     ? refParam
-    : loadQuoteRef()
+    : QUOTE_UUID_RE.test(loadParam || '')
+      ? loadParam
+      : loadQuoteRef()
   const clientFromUrl = sanitizeClientName(params.get('client'))
   const clientName = clientFromUrl || stored?.clientName || ''
   return {
@@ -221,11 +224,22 @@ export function buildPortalFromQuote({
   depositSent = false,
   signerName = '',
   now = new Date(),
+  min: minOverride,
+  max: maxOverride,
+  liveApi = false,
 } = {}) {
   const type = projectTypes.find((t) => t.id === projectType) || projectTypes[0]
   const addons = (addOnIds || []).filter((id) => VALID_ADDONS.has(id))
   const sections = Number(clampExtra(extraSections))
-  const { min, max } = calculateQuote(type.id, addons, sections)
+  const calc = calculateQuote(type.id, addons, sections)
+  const min =
+    Number.isFinite(Number(minOverride)) && Number(minOverride) > 0
+      ? Math.round(Number(minOverride))
+      : calc.min
+  const max =
+    Number.isFinite(Number(maxOverride)) && Number(maxOverride) >= min
+      ? Math.round(Number(maxOverride))
+      : calc.max
   const fee = suggestedFee(min, max)
   const deposit = Math.round(fee * 0.5)
   const schedule = buildQuoteSchedule({
@@ -242,6 +256,7 @@ export function buildPortalFromQuote({
   const today = schedule.kickoff
   const project = {
     source: 'quote',
+    liveApi: Boolean(liveApi),
     accepted: false,
     quotePayload: {
       projectTypeId: type.id,

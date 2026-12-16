@@ -22,6 +22,7 @@ import {
   resolveQuoteInputFromLocation,
 } from './utils/portalFromQuote'
 import { isQuoteAccepted } from './utils/portalAcceptStore'
+import { loadPortalProject, shouldFetchLivePortal } from './utils/portalLive'
 import { scrollToEstimatorSectionFromLocation } from './utils/estimatorSection'
 
 const ContactForm = lazy(() => import('./components/ContactForm'))
@@ -61,13 +62,19 @@ function detectProposalTab() {
   return null
 }
 
-function resolvePortalProject(kind) {
-  if (kind !== 'quote') return portalDemo
+function resolvePortalProjectSync(kind) {
+  if (kind !== 'quote') {
+    return { status: 'demo', project: portalDemo, error: '' }
+  }
   const input = resolveQuoteInputFromLocation()
-  return buildPortalFromQuote({
-    ...input,
-    accepted: isQuoteAccepted(input.quoteRef),
-  })
+  return {
+    status: 'local',
+    project: buildPortalFromQuote({
+      ...input,
+      accepted: isQuoteAccepted(input.quoteRef),
+    }),
+    error: '',
+  }
 }
 
 export default function App() {
@@ -83,10 +90,13 @@ export default function App() {
         : null,
     [showProposal, portalKind]
   )
-  const portalProject = useMemo(
-    () => resolvePortalProject(portalKind),
-    [portalKind]
-  )
+  const [portalState, setPortalState] = useState(() => {
+    if (!portalKind) return { status: 'idle', project: null, error: '' }
+    if (shouldFetchLivePortal(portalKind)) {
+      return { status: 'loading', project: null, error: '' }
+    }
+    return resolvePortalProjectSync(portalKind)
+  })
   const [lang, setLang] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search)
@@ -132,6 +142,41 @@ export default function App() {
     }, 0)
     return () => window.clearTimeout(t)
   }, [showAdmin, showPortal, showProposal])
+
+  useEffect(() => {
+    if (!portalKind || !shouldFetchLivePortal(portalKind)) return undefined
+    const ac = new AbortController()
+    let active = true
+    ;(async () => {
+      try {
+        const result = await loadPortalProject({
+          kind: portalKind,
+          signal: ac.signal,
+        })
+        if (!active) return
+        setPortalState({
+          status: result.status,
+          project: result.project,
+          error: result.error || '',
+        })
+        if (result.lang === 'en' || result.lang === 'zh') {
+          setLang(result.lang)
+        }
+      } catch (e) {
+        if (ac.signal.aborted) return
+        const fallback = resolvePortalProjectSync(portalKind)
+        setPortalState({
+          ...fallback,
+          status: 'fallback',
+          error: e instanceof Error ? e.message : String(e),
+        })
+      }
+    })()
+    return () => {
+      active = false
+      ac.abort()
+    }
+  }, [portalKind])
 
   const handleHydratedLang = useCallback((next) => {
     if (next === 'en' || next === 'zh') setLang(next)
@@ -222,9 +267,24 @@ export default function App() {
             />
           </Suspense>
         ) : showPortal ? (
-          <Suspense fallback={<p role="status">Loading client portal…</p>}>
-            <ClientPortal lang={lang} project={portalProject} />
-          </Suspense>
+          portalState.status === 'loading' || !portalState.project ? (
+            <p role="status" className="container portal-api-status">
+              {lang === 'zh'
+                ? '正在从报价 API 加载客户门户…'
+                : 'Loading client portal from quote API…'}
+            </p>
+          ) : (
+            <Suspense fallback={<p role="status">Loading client portal…</p>}>
+              {portalState.status === 'fallback' && portalState.error ? (
+                <p role="status" className="container portal-api-fallback">
+                  {lang === 'zh'
+                    ? `线上报价加载失败（${portalState.error}），已改用链接参数。`
+                    : `Live quote failed (${portalState.error}); using URL params instead.`}
+                </p>
+              ) : null}
+              <ClientPortal lang={lang} project={portalState.project} />
+            </Suspense>
+          )
         ) : showAdmin ? (
           <Suspense fallback={<p role="status">Loading admin…</p>}>
             <CrmAdmin lang={lang} />

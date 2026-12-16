@@ -4,6 +4,20 @@
  */
 export const changelogEntries = [
   {
+    version: '2.9.0',
+    date: '2026-12-15',
+    titleEn: 'Client portal live API quote hydrate',
+    titleZh: '客户门户线上 API 报价回填',
+    highlightsEn: [
+      'With `VITE_QUOTE_API_URL`, `?portal=quote&ref=<uuid>` (or `load=`) GETs the saved quote from estimator-api',
+      'Shows a Live quote (API) badge; falls back to URL/local params if the fetch fails',
+    ],
+    highlightsZh: [
+      '配置 `VITE_QUOTE_API_URL` 后，`?portal=quote&ref=<uuid>`（或 `load=`）从 estimator-api 拉取已保存报价',
+      '显示「线上报价（API）」标记；拉取失败时回退到链接/本地参数',
+    ],
+  },
+  {
     version: '2.8.0',
     date: '2026-12-11',
     titleEn: 'One-click PDF-ready proposal evidence',

@@ -43,4 +43,15 @@ describe('quoteHydrate', () => {
     expect(quoteRef).toBeNull()
     expect(lang).toBeNull()
   })
+
+  it('mapQuoteRowToForm falls back to row.id when quoteRef missing', () => {
+    const id = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+    const { quoteRef } = mapQuoteRowToForm({
+      id,
+      projectType: 'landing',
+      addOnIds: [],
+      extraSections: '0',
+    })
+    expect(quoteRef).toBe(id)
+  })
 })

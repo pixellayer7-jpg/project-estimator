@@ -25,7 +25,9 @@ export function mapQuoteRowToForm(row) {
   const quoteRef =
     typeof row.quoteRef === 'string' && QUOTE_UUID_RE.test(row.quoteRef)
       ? row.quoteRef
-      : null
+      : typeof row.id === 'string' && QUOTE_UUID_RE.test(row.id)
+        ? row.id
+        : null
   const lang = row.lang === 'en' || row.lang === 'zh' ? row.lang : null
   return {
     form: { projectType: pt, addOnIds: ads, extraSections: es },

@@ -71,6 +71,12 @@ describe('resolveQuoteInputFromLocation', () => {
     expect(input.clientName).toBe('Globex')
   })
 
+  it('accepts load= as a quote UUID when ref is absent', () => {
+    const id = 'cccccccc-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+    const input = resolveQuoteInputFromLocation(`?portal=quote&load=${id}`)
+    expect(input.quoteRef).toBe(id)
+  })
+
   it('falls back to the saved calculator form and quote ref', () => {
     const ref = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
     saveQuoteRef(ref)
@@ -113,6 +119,35 @@ describe('buildPortalFromQuote', () => {
     expect(project.dateRange.start).toBe('2026-08-17')
     expect(project.deliverables[0].href).toContain('proposal=sow')
     expect(project.deliverables[1].href).toContain('proposal=invoice')
+  })
+
+  it('prefers stored min/max overrides for live API snapshots', () => {
+    const project = buildPortalFromQuote({
+      projectType: 'landing',
+      addOnIds: [],
+      extraSections: '0',
+      min: 1111,
+      max: 2222,
+      liveApi: true,
+    })
+    expect(project.liveApi).toBe(true)
+    expect(project.quotePayload.min).toBe(1111)
+    expect(project.quotePayload.max).toBe(2222)
+    expect(project.budget).toBe('$1,111 – $2,222 USD')
+  })
+
+  it('ignores invalid min/max overrides', () => {
+    const { min, max } = calculateQuote('landing', [], '0')
+    const project = buildPortalFromQuote({
+      projectType: 'landing',
+      addOnIds: [],
+      extraSections: '0',
+      min: -5,
+      max: 'nope',
+    })
+    expect(project.quotePayload.min).toBe(min)
+    expect(project.quotePayload.max).toBe(max)
+    expect(project.liveApi).toBe(false)
   })
 
   it('shortens timeline when rush is selected', () => {

@@ -88,7 +88,11 @@ export default function ClientPortal({ lang, project = portalDemo }) {
 
   const t = en
     ? {
-        demo: live.source === 'quote' ? 'From your quote' : 'Demo portal',
+        demo: live.liveApi
+          ? 'Live quote (API)'
+          : live.source === 'quote'
+            ? 'From your quote'
+            : 'Demo portal',
         eyebrow: 'Client project status',
         progress: 'Overall progress',
         target: 'Target launch',
@@ -119,13 +123,18 @@ export default function ClientPortal({ lang, project = portalDemo }) {
         copy: 'Copy share link',
         copied: 'Link copied',
         copyFail: 'Copy failed',
-        notice:
-          live.source === 'quote'
+        notice: live.liveApi
+          ? 'Loaded from your saved estimator-api quote. Accept / deposit stay in this browser only.'
+          : live.source === 'quote'
             ? 'Generated from the public calculator — indicative until SOW is signed. No real client records are stored on a server.'
             : 'Representative demo data — no real client information is displayed.',
       }
     : {
-        demo: live.source === 'quote' ? '来自你的报价' : '演示门户',
+        demo: live.liveApi
+          ? '线上报价（API）'
+          : live.source === 'quote'
+            ? '来自你的报价'
+            : '演示门户',
         eyebrow: '客户项目状态',
         progress: '整体进度',
         target: '目标上线',
@@ -156,8 +165,9 @@ export default function ClientPortal({ lang, project = portalDemo }) {
         copy: '复制分享链接',
         copied: '链接已复制',
         copyFail: '复制失败',
-        notice:
-          live.source === 'quote'
+        notice: live.liveApi
+          ? '已从 estimator-api 保存的报价加载。接受范围 / 定金仍仅保存在本浏览器。'
+          : live.source === 'quote'
             ? '由公开计算器生成 — 签署 SOW 前仅供参考。服务器不存储真实客户记录。'
             : '典型演示数据 — 不展示任何真实客户信息。',
       }

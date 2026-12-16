@@ -71,6 +71,40 @@ describe('ClientPortal', () => {
     )
   })
 
+  it('renders a live-API badge when project.liveApi is set', () => {
+    const project = buildPortalFromQuote({
+      projectType: 'landing',
+      addOnIds: [],
+      extraSections: '0',
+      quoteRef: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+      liveApi: true,
+      min: 900,
+      max: 1300,
+      now: new Date('2026-08-17T12:00:00Z'),
+    })
+    render(<ClientPortal lang="en" project={project} />)
+    expect(screen.getByText(/Live quote \(API\)/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Loaded from your saved estimator-api quote/i)
+    ).toBeInTheDocument()
+  })
+
+  it('renders Chinese live-API badge copy', () => {
+    const project = buildPortalFromQuote({
+      projectType: 'landing',
+      addOnIds: [],
+      extraSections: '0',
+      quoteRef: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+      liveApi: true,
+      now: new Date('2026-08-17T12:00:00Z'),
+    })
+    render(<ClientPortal lang="zh" project={project} />)
+    expect(screen.getByText(/线上报价（API）/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/已从 estimator-api 保存的报价加载/i)
+    ).toBeInTheDocument()
+  })
+
   it('renders a quote-hydrated project and accepts scope', async () => {
     const project = buildPortalFromQuote({
       projectType: 'landing',
