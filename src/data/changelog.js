@@ -4,6 +4,22 @@
  */
 export const changelogEntries = [
   {
+    version: '2.11.0',
+    date: '2026-12-19',
+    titleEn: 'CRM stays interview-safe when the live API is wired',
+    titleZh: '接入线上 API 后 CRM 仍可面试演示',
+    highlightsEn: [
+      'When VITE_QUOTE_API_URL is set but no Bearer token is saved, ?admin=1 opens the demo pipeline; Use live API or ?live=1 for the live path',
+      'Pages builds read VITE_QUOTE_API_URL / VITE_LEAD_API_URL from Actions variables or secrets (empty until a host is live)',
+      'Calculator action aria-labels include the visible button text (WCAG label-content-name-mismatch)',
+    ],
+    highlightsZh: [
+      '已设置 VITE_QUOTE_API_URL 但未保存 Bearer 令牌时，?admin=1 打开演示管道；有令牌后可切到线上 API，或用 ?live=1',
+      'Pages 构建从 Actions 变量或密钥读取 VITE_QUOTE_API_URL / VITE_LEAD_API_URL（主机上线前保持为空）',
+      '计算器操作按钮的 aria-label 包含可见文案（满足 WCAG 标签与名称一致）',
+    ],
+  },
+  {
     version: '2.10.0',
     date: '2026-12-18',
     titleEn: 'CRM project type + date-range filters',

@@ -48,6 +48,7 @@ describe('CrmAdmin', () => {
   afterEach(() => {
     vi.unstubAllEnvs()
     vi.restoreAllMocks()
+    window.history.replaceState({}, '', '/')
   })
 
   it('auto-loads live leads when a token is saved', async () => {
@@ -178,12 +179,29 @@ describe('CrmAdmin', () => {
     ).toBeInTheDocument()
   })
 
-  it('loads demo data when switching from live mode', async () => {
+  it('starts in demo mode when the API is wired but no token is saved', async () => {
     vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          totalQuotes: 0,
+          totalLeads: 0,
+          quotes: [],
+          leads: [],
+        }),
+    }))
     const user = userEvent.setup()
     render(<CrmAdmin lang="en" />)
     await user.click(screen.getByRole('tab', { name: /Leads/i }))
+    expect(screen.getByText('Alex Chen')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Use live API/i }))
     expect(screen.queryByText('Alex Chen')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Bearer token')).toBeInTheDocument()
+    expect(
+      screen.getByText('Save a Bearer token to load the live pipeline.')
+    ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Use demo data/i }))
     expect(screen.getByText('Alex Chen')).toBeInTheDocument()
   })
@@ -231,6 +249,7 @@ describe('CrmAdmin', () => {
 
   it('surfaces public stats series fetch errors without a token', async () => {
     vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    window.history.replaceState({}, '', '/?live=1')
     globalThis.fetch = vi.fn(async () => ({
       ok: false,
       status: 503,
@@ -242,6 +261,7 @@ describe('CrmAdmin', () => {
 
   it('loads live stats series without a token', async () => {
     vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    window.history.replaceState({}, '', '/?live=1')
     globalThis.fetch = vi.fn(async (url) => {
       const path = String(url)
       if (path.includes('/stats/series')) {
@@ -890,6 +910,7 @@ describe('CrmAdmin', () => {
 
   it('saves a token, refreshes, and patches live quote and lead status', async () => {
     vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com/')
+    window.history.replaceState({}, '', '/?live=1')
     const quote = {
       id: 'a1111111-1111-4111-8111-111111111111',
       createdAt: '2026-10-01T00:00:00.000Z',
@@ -1145,6 +1166,7 @@ describe('CrmAdmin', () => {
 
   it('shows an empty live pipeline before a token is saved', async () => {
     vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    window.history.replaceState({}, '', '/?live=1')
     globalThis.fetch = vi.fn(async () => ({
       ok: true,
       status: 200,
@@ -1454,6 +1476,7 @@ describe('CrmAdmin', () => {
 
   it('tolerates broken session storage and non-array live payloads', async () => {
     vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    window.history.replaceState({}, '', '/?live=1')
     const getItem = vi
       .spyOn(Storage.prototype, 'getItem')
       .mockImplementation(function (key) {
@@ -1483,6 +1506,7 @@ describe('CrmAdmin', () => {
 
   it('swallows a full sessionStorage when saving the token', async () => {
     vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    window.history.replaceState({}, '', '/?live=1')
     const setItem = vi
       .spyOn(Storage.prototype, 'setItem')
       .mockImplementation(() => {
@@ -1509,8 +1533,8 @@ describe('CrmAdmin', () => {
     })
     try {
       render(<CrmAdmin lang="en" />)
-      expect(screen.getByLabelText('Bearer token')).toBeInTheDocument()
-      expect(screen.queryByText('Demo data')).not.toBeInTheDocument()
+      expect(screen.getByText('Demo data')).toBeInTheDocument()
+      expect(screen.queryByLabelText('Bearer token')).not.toBeInTheDocument()
     } finally {
       Object.defineProperty(window, 'location', {
         configurable: true,

@@ -150,7 +150,7 @@ export default function Proposal({
         print: 'Print / Save as PDF',
         downloadPdf: 'Download PDF-ready file',
         downloadPdfAria:
-          'Download print-ready HTML for this tab — open and Save as PDF',
+          'Download PDF-ready file — download print-ready HTML for this tab, then open and Save as PDF',
         copy: 'Copy share link',
         copied: 'Link copied',
         copyFail: 'Copy failed',
@@ -208,7 +208,8 @@ export default function Proposal({
         accepted: '范围已接受',
         print: '打印 / 另存为 PDF',
         downloadPdf: '下载 PDF 就绪文件',
-        downloadPdfAria: '下载本页可打印 HTML — 打开后另存为 PDF',
+        downloadPdfAria:
+          '下载 PDF 就绪文件 — 下载本页可打印 HTML，打开后另存为 PDF',
         copy: '复制分享链接',
         copied: '链接已复制',
         copyFail: '复制失败',

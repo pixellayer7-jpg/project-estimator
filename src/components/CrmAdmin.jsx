@@ -132,22 +132,36 @@ function detectForcedDemo() {
   }
 }
 
+function detectForcedLive() {
+  try {
+    return new URLSearchParams(window.location.search).get('live') === '1'
+  } catch {
+    return false
+  }
+}
+
+function readStoredAdminToken() {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
 export default function CrmAdmin({ lang }) {
   const isEn = lang === 'en'
   const apiBase = normalizeQuoteApiBase(import.meta.env.VITE_QUOTE_API_URL)
   const forcedDemo = detectForcedDemo()
+  const forcedLive = detectForcedLive()
+  const storedToken = readStoredAdminToken()
   const [initialDemo] = useState(() =>
-    !apiBase || forcedDemo ? loadCrmDemoState() : null
+    !apiBase || forcedDemo || (!forcedLive && !storedToken.trim())
+      ? loadCrmDemoState()
+      : null
   )
   const [useDemo, setUseDemo] = useState(initialDemo !== null)
 
-  const [token, setToken] = useState(() => {
-    try {
-      return sessionStorage.getItem(TOKEN_KEY) || ''
-    } catch {
-      return ''
-    }
-  })
+  const [token, setToken] = useState(() => storedToken)
   const [tab, setTab] = useState('stats')
   const [quoteStatus, setQuoteStatus] = useState('')
   const [leadStatus, setLeadStatus] = useState('')
@@ -224,7 +238,7 @@ export default function CrmAdmin({ lang }) {
         title: 'CRM admin',
         hint: 'Requires estimator-api with LIST_QUOTES_TOKEN or API_TOKENS. Token stays in this browser session only.',
         demoHint:
-          'Demo mode — sample pipeline data (no API). Status changes save in this browser. Interview-safe walkthrough.',
+          'Demo mode — sample pipeline data. Status changes save in this browser. Interview-safe walkthrough. Use live API when you have a token.',
         demoBadge: 'Demo data',
         useDemo: 'Use demo data',
         useLive: 'Use live API',
@@ -313,7 +327,7 @@ export default function CrmAdmin({ lang }) {
         title: 'CRM 管理',
         hint: '需部署 estimator-api 并设置 LIST_QUOTES_TOKEN 或 API_TOKENS。令牌仅保存在当前浏览器会话。',
         demoHint:
-          '演示模式 — 示例商机数据（无需 API）。状态变更保存在本浏览器，适合面试走查。',
+          '演示模式 — 示例商机数据。状态变更保存在本浏览器，适合面试走查。有令牌时可切换到线上 API。',
         demoBadge: '演示数据',
         useDemo: '使用演示数据',
         useLive: '使用线上 API',
@@ -689,11 +703,19 @@ export default function CrmAdmin({ lang }) {
     if (!useDemo) {
       refreshDemo()
     } else {
+      setQuotes([])
+      setLeads([])
+      setJoinLeads([])
+      setQuoteTotal(0)
+      setLeadTotal(0)
+      setStats(null)
+      setSeries(null)
       setAudits([])
       setAuditTotal(0)
       setAuditError('')
       setAuditOffset(0)
       setAuditAction('')
+      setError('')
     }
     setUseDemo(!useDemo)
   }
@@ -964,7 +986,8 @@ export default function CrmAdmin({ lang }) {
         : leadProjectType || undefined
     const from =
       resource === 'quotes' ? quoteFrom || undefined : leadFrom || undefined
-    const to = resource === 'quotes' ? quoteTo || undefined : leadTo || undefined
+    const to =
+      resource === 'quotes' ? quoteTo || undefined : leadTo || undefined
     ;(async () => {
       setLoading(true)
       setError('')
@@ -1046,11 +1069,7 @@ export default function CrmAdmin({ lang }) {
       error,
       hasToken: Boolean(token.trim()),
       filtered: Boolean(
-        quoteStatus ||
-          quoteQ.trim() ||
-          quoteProjectType ||
-          quoteFrom ||
-          quoteTo
+        quoteStatus || quoteQ.trim() || quoteProjectType || quoteFrom || quoteTo
       ),
       emptyDefault: t.emptyQuotes,
       emptyNeedToken: t.emptyNeedToken,
@@ -1409,9 +1428,7 @@ export default function CrmAdmin({ lang }) {
                 <span>{t.projectType}</span>
                 <select
                   value={quoteProjectType}
-                  onChange={(e) =>
-                    handleQuoteProjectTypeChange(e.target.value)
-                  }
+                  onChange={(e) => handleQuoteProjectTypeChange(e.target.value)}
                   aria-label={t.projectType}
                 >
                   <option value="">{t.filterAllTypes}</option>

@@ -152,14 +152,14 @@ describe('Proposal', () => {
     expect(print).toHaveBeenCalled()
     await user.click(
       screen.getByRole('button', {
-        name: /Download print-ready HTML for this tab/i,
+        name: /Download PDF-ready file — download print-ready HTML for this tab/i,
       })
     )
     expect(downloads.some((name) => name.endsWith('.html'))).toBe(true)
     await user.click(screen.getByRole('tab', { name: 'Deposit invoice' }))
     await user.click(
       screen.getByRole('button', {
-        name: /Download print-ready HTML for this tab/i,
+        name: /Download PDF-ready file — download print-ready HTML for this tab/i,
       })
     )
     expect(

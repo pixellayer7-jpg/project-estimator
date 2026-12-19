@@ -147,17 +147,17 @@ describe('Calculator', () => {
     )
     await user.click(
       screen.getByRole('button', {
-        name: 'Download estimate summary as a text file',
+        name: 'Download .txt — download estimate summary as a text file',
       })
     )
     await user.click(
       screen.getByRole('button', {
-        name: 'Download statement of work draft as Markdown',
+        name: 'Download SOW draft — download statement of work draft as Markdown',
       })
     )
     await user.click(
       screen.getByRole('button', {
-        name: /Open print-ready proposal HTML/i,
+        name: /Print proposal \(SOW\) — open print-ready proposal HTML/i,
       })
     )
     await user.click(
@@ -165,12 +165,12 @@ describe('Calculator', () => {
     )
     await user.click(
       screen.getByRole('button', {
-        name: /Download proposal \+ invoice HTML files/i,
+        name: /Download PDF evidence — download proposal \+ invoice HTML files/i,
       })
     )
     await user.click(
       screen.getByRole('button', {
-        name: /Open print dialog to save or print the estimate/i,
+        name: /Print \/ Save as PDF — open print dialog to save or print the estimate/i,
       })
     )
     expect(downloads[0]).toBe('pixellayer-quote-summary.txt')
@@ -194,7 +194,7 @@ describe('Calculator', () => {
     )
     render(<Calculator lang="zh" />)
     const copyBtn = screen.getByRole('button', {
-      name: '将估算摘要复制到剪贴板',
+      name: '复制摘要 — 将估算摘要复制到剪贴板',
     })
     await user.click(copyBtn)
     expect(copyBtn).toHaveTextContent('复制失败')
@@ -669,7 +669,7 @@ describe('Calculator', () => {
     render(<Calculator lang="en" />)
     await user.click(screen.getByRole('button', { name: /save online copy/i }))
     const copyCalc = await screen.findByRole('button', {
-      name: /Copy calculator URL with \?load=/i,
+      name: /Copy calculator link — copy calculator URL with \?load=/i,
     })
     navigator.clipboard.writeText = vi.fn().mockResolvedValue(undefined)
     await user.click(copyCalc)
@@ -715,7 +715,7 @@ describe('Calculator', () => {
     await user.click(copyCalc)
     expect(copyCalc).toHaveTextContent('复制计算器链接')
     const shareBtn = screen.getByRole('button', {
-      name: /通过系统分享菜单发送计算器链接/,
+      name: /分享 — 通过系统分享菜单发送计算器链接/,
     })
     await user.click(shareBtn)
     await user.click(shareBtn)
