@@ -135,6 +135,49 @@ describe('CrmAdmin', () => {
     ).toBeInTheDocument()
   })
 
+  it('filters demo quotes by project type and date range', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', '')
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(screen.getByRole('tab', { name: /Quotes/i }))
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: /Project type/i }),
+      'dashboard'
+    )
+    expect(screen.getByText(/c3333333/i)).toBeInTheDocument()
+    expect(screen.queryByText(/a1111111/i)).not.toBeInTheDocument()
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: /Project type/i }),
+      ''
+    )
+    fireEvent.change(screen.getByLabelText(/^From$/i), {
+      target: { value: '2000-01-01' },
+    })
+    fireEvent.change(screen.getByLabelText(/^To$/i), {
+      target: { value: '2000-01-02' },
+    })
+    expect(
+      screen.getByText('No rows match this filter or search.')
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: /Leads/i }))
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: /Project type/i }),
+      'website'
+    )
+    expect(screen.getByText('Jordan Lee')).toBeInTheDocument()
+    expect(screen.queryByText('Alex Chen')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/^From$/i), {
+      target: { value: '2000-01-01' },
+    })
+    fireEvent.change(screen.getByLabelText(/^To$/i), {
+      target: { value: '2000-01-02' },
+    })
+    expect(
+      screen.getByText('No rows match this filter or search.')
+    ).toBeInTheDocument()
+  })
+
   it('loads demo data when switching from live mode', async () => {
     vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
     const user = userEvent.setup()
@@ -304,8 +347,8 @@ describe('CrmAdmin', () => {
     await user.click(screen.getByRole('tab', { name: 'Quotes' }))
     const quoteFilters = screen.getAllByRole('combobox', { name: /^Status$/i })
     await user.selectOptions(quoteFilters[0], 'accepted')
-    expect(screen.getByText('website')).toBeInTheDocument()
-    expect(screen.queryByText('dashboard')).not.toBeInTheDocument()
+    expect(screen.getByText(/b2222222/i)).toBeInTheDocument()
+    expect(screen.queryByText(/c3333333/i)).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: 'Leads' }))
     const leadFilters = screen.getAllByRole('combobox', { name: /^Status$/i })
@@ -697,6 +740,12 @@ describe('CrmAdmin', () => {
       screen.getAllByRole('combobox', { name: /^Status$/i })[0],
       'sent'
     )
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: /Project type/i }),
+      'website'
+    )
+    await user.type(screen.getByLabelText(/^From$/i), '2026-01-01')
+    await user.type(screen.getByLabelText(/^To$/i), '2026-01-31')
     await user.type(
       screen.getByRole('searchbox', { name: /Search quoteRef or id/i }),
       'abc'
@@ -706,6 +755,16 @@ describe('CrmAdmin', () => {
       screen.getAllByRole('combobox', { name: /^Status$/i })[0],
       'new'
     )
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: /Project type/i }),
+      'landing'
+    )
+    fireEvent.change(screen.getByLabelText(/^From$/i), {
+      target: { value: '2026-02-01' },
+    })
+    fireEvent.change(screen.getByLabelText(/^To$/i), {
+      target: { value: '2026-02-28' },
+    })
     await user.type(
       screen.getByRole('searchbox', {
         name: /Search name, email, or quoteRef/i,
@@ -715,6 +774,36 @@ describe('CrmAdmin', () => {
     expect(
       globalThis.fetch.mock.calls.some((call) =>
         String(call[0]).includes('status=sent')
+      )
+    ).toBe(true)
+    expect(
+      globalThis.fetch.mock.calls.some((call) =>
+        String(call[0]).includes('projectType=website')
+      )
+    ).toBe(true)
+    expect(
+      globalThis.fetch.mock.calls.some((call) =>
+        String(call[0]).includes('projectType=landing')
+      )
+    ).toBe(true)
+    expect(
+      globalThis.fetch.mock.calls.some((call) =>
+        String(call[0]).includes('from=2026-01-01')
+      )
+    ).toBe(true)
+    expect(
+      globalThis.fetch.mock.calls.some((call) =>
+        String(call[0]).includes('to=2026-01-31')
+      )
+    ).toBe(true)
+    expect(
+      globalThis.fetch.mock.calls.some((call) =>
+        String(call[0]).includes('from=2026-02-01')
+      )
+    ).toBe(true)
+    expect(
+      globalThis.fetch.mock.calls.some((call) =>
+        String(call[0]).includes('to=2026-02-28')
       )
     ).toBe(true)
     expect(

@@ -956,6 +956,16 @@ input:focus-visible {
   min-width: 8rem;
 }
 
+.crm-admin-filter input[type='date'] {
+  min-width: 9.5rem;
+  padding: 0.35rem 0.45rem;
+  border: 1px solid var(--border, #c8c8c8);
+  border-radius: 0.35rem;
+  background: var(--surface, #fff);
+  color: inherit;
+  font: inherit;
+}
+
 .crm-admin-search input[type='search'] {
   min-width: 12rem;
   max-width: 18rem;

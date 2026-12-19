@@ -4,6 +4,20 @@
  */
 export const changelogEntries = [
   {
+    version: '2.10.0',
+    date: '2026-12-18',
+    titleEn: 'CRM project type + date-range filters',
+    titleZh: 'CRM 项目类型与日期区间筛选',
+    highlightsEn: [
+      'Quotes/leads filters: project type and inclusive UTC from/to dates (demo + live API)',
+      'Export and list APIs pass the same filters; empty-state copy covers the new filters',
+    ],
+    highlightsZh: [
+      '报价/线索筛选：项目类型与含首尾的 UTC 起止日期（演示 + 线上 API）',
+      '导出与列表 API 共用同一套筛选；空态文案覆盖新筛选条件',
+    ],
+  },
+  {
     version: '2.9.0',
     date: '2026-12-15',
     titleEn: 'Client portal live API quote hydrate',

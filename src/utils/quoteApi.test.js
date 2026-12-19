@@ -181,6 +181,17 @@ describe('quoteApi CRM endpoints', () => {
       method: 'GET',
     },
     {
+      name: 'listQuotesRecent with projectType/from/to',
+      call: (token) =>
+        listQuotesRecent(BASE, token, 5, {
+          projectType: 'website',
+          from: '2026-01-01',
+          to: '2026-01-31',
+        }),
+      url: `${BASE}/api/v1/quotes?limit=5&projectType=website&from=2026-01-01&to=2026-01-31`,
+      method: 'GET',
+    },
+    {
       name: 'listLeadsRecent',
       call: (token) => listLeadsRecent(BASE, token),
       url: `${BASE}/api/v1/leads?limit=50`,
@@ -191,6 +202,17 @@ describe('quoteApi CRM endpoints', () => {
       call: (token) =>
         listLeadsRecent(BASE, token, 20, { q: 'ada@example.com' }),
       url: `${BASE}/api/v1/leads?limit=20&q=ada%40example.com`,
+      method: 'GET',
+    },
+    {
+      name: 'listLeadsRecent with projectType/from/to',
+      call: (token) =>
+        listLeadsRecent(BASE, token, 20, {
+          projectType: 'landing',
+          from: '2026-02-01',
+          to: '2026-02-28',
+        }),
+      url: `${BASE}/api/v1/leads?limit=20&projectType=landing&from=2026-02-01&to=2026-02-28`,
       method: 'GET',
     },
     {
@@ -343,13 +365,16 @@ describe('quoteApi CRM endpoints', () => {
       exportCrmResource(BASE, 'secret', 'quotes', 'json', {
         status: 'sent',
         q: 'Ada',
+        projectType: 'landing',
+        from: '2026-01-01',
+        to: '2026-01-31',
       })
     ).resolves.toEqual({
       blob,
       filename: 'pixelayer-quotes-stamp.json',
     })
     expect(fetchMock.mock.calls[0][0]).toBe(
-      `${BASE}/api/v1/export/quotes?format=json&status=sent&q=Ada`
+      `${BASE}/api/v1/export/quotes?format=json&status=sent&q=Ada&projectType=landing&from=2026-01-01&to=2026-01-31`
     )
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(
       'Bearer secret'

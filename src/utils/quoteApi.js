@@ -112,18 +112,25 @@ export async function postQuoteSnapshot(baseUrl, body, options = {}) {
   return json
 }
 
+function appendListFilters(params, { status, q, projectType, from, to } = {}) {
+  if (status) params.set('status', String(status))
+  if (q) params.set('q', String(q))
+  if (projectType) params.set('projectType', String(projectType))
+  if (from) params.set('from', String(from))
+  if (to) params.set('to', String(to))
+}
+
 export async function listQuotesRecent(
   baseUrl,
   token,
   limit = 20,
   options = {}
 ) {
-  const { signal, offset = 0, status, q } = options
+  const { signal, offset = 0, status, q, projectType, from, to } = options
   const params = new URLSearchParams()
   params.set('limit', String(limit))
   if (offset) params.set('offset', String(offset))
-  if (status) params.set('status', String(status))
-  if (q) params.set('q', String(q))
+  appendListFilters(params, { status, q, projectType, from, to })
   const url = `${baseUrl}/api/v1/quotes?${params}`
   const headers = { Accept: 'application/json' }
   if (token) headers.Authorization = `Bearer ${token}`
@@ -223,12 +230,11 @@ export async function listLeadsRecent(
   limit = 50,
   options = {}
 ) {
-  const { signal, offset = 0, status, q } = options
+  const { signal, offset = 0, status, q, projectType, from, to } = options
   const params = new URLSearchParams()
   params.set('limit', String(limit))
   if (offset) params.set('offset', String(offset))
-  if (status) params.set('status', String(status))
-  if (q) params.set('q', String(q))
+  appendListFilters(params, { status, q, projectType, from, to })
   const url = `${baseUrl}/api/v1/leads?${params}`
   const headers = { Accept: 'application/json' }
   if (token) headers.Authorization = `Bearer ${token}`
@@ -305,14 +311,13 @@ export async function exportCrmResource(
   format = 'json',
   options = {}
 ) {
-  const { signal, status, q } = options
+  const { signal, status, q, projectType, from, to } = options
   if (resource !== 'quotes' && resource !== 'leads') {
     throw new Error('Invalid resource')
   }
   const params = new URLSearchParams()
   params.set('format', format === 'csv' ? 'csv' : 'json')
-  if (status) params.set('status', String(status))
-  if (q) params.set('q', String(q))
+  appendListFilters(params, { status, q, projectType, from, to })
   const url = `${baseUrl}/api/v1/export/${resource}?${params}`
   const headers = { Accept: format === 'csv' ? 'text/csv' : 'application/json' }
   if (token) headers.Authorization = `Bearer ${token}`

@@ -50,6 +50,7 @@ import {
 const TOKEN_KEY = 'pixellayer-admin-token'
 const QUOTE_STATUSES = ['draft', 'sent', 'accepted', 'declined']
 const LEAD_STATUSES = ['new', 'contacted', 'qualified', 'closed']
+const PROJECT_TYPES = ['landing', 'website', 'dashboard']
 const TABS = ['stats', 'quotes', 'leads', 'audit']
 const PAGE_SIZE = 20
 const AUDIT_ACTIONS = ['quote.patch', 'lead.patch', 'backup.download']
@@ -71,7 +72,25 @@ function matchesLeadSearch(row, needle) {
   return name.includes(needle) || email.includes(needle) || ref.includes(needle)
 }
 
-function pageRows(rows, status, offset, limit, fallbackStatus, q, matchFn) {
+function utcDayStart(isoDate) {
+  return `${isoDate}T00:00:00.000Z`
+}
+
+function utcDayEndExclusive(isoDate) {
+  const t = Date.parse(`${isoDate}T00:00:00.000Z`)
+  return new Date(t + 86_400_000).toISOString()
+}
+
+function pageRows(
+  rows,
+  status,
+  offset,
+  limit,
+  fallbackStatus,
+  q,
+  matchFn,
+  extra = {}
+) {
   let filtered = Array.isArray(rows) ? rows : []
   if (status) {
     filtered = filtered.filter((r) => (r.status || fallbackStatus) === status)
@@ -79,6 +98,25 @@ function pageRows(rows, status, offset, limit, fallbackStatus, q, matchFn) {
   const needle = typeof q === 'string' ? q.trim().toLowerCase() : ''
   if (needle && matchFn) {
     filtered = filtered.filter((r) => matchFn(r, needle))
+  }
+  const projectType =
+    typeof extra.projectType === 'string' && extra.projectType
+      ? extra.projectType
+      : ''
+  if (projectType) {
+    filtered = filtered.filter((r) => r.projectType === projectType)
+  }
+  const from =
+    typeof extra.from === 'string' && extra.from.trim() ? extra.from.trim() : ''
+  if (from) {
+    const start = utcDayStart(from)
+    filtered = filtered.filter((r) => String(r.createdAt || '') >= start)
+  }
+  const to =
+    typeof extra.to === 'string' && extra.to.trim() ? extra.to.trim() : ''
+  if (to) {
+    const end = utcDayEndExclusive(to)
+    filtered = filtered.filter((r) => String(r.createdAt || '') < end)
   }
   return {
     items: filtered.slice(offset, offset + limit),
@@ -115,6 +153,12 @@ export default function CrmAdmin({ lang }) {
   const [leadStatus, setLeadStatus] = useState('')
   const [quoteQ, setQuoteQ] = useState('')
   const [leadQ, setLeadQ] = useState('')
+  const [quoteProjectType, setQuoteProjectType] = useState('')
+  const [leadProjectType, setLeadProjectType] = useState('')
+  const [quoteFrom, setQuoteFrom] = useState('')
+  const [quoteTo, setQuoteTo] = useState('')
+  const [leadFrom, setLeadFrom] = useState('')
+  const [leadTo, setLeadTo] = useState('')
   const [quoteOffset, setQuoteOffset] = useState(0)
   const [leadOffset, setLeadOffset] = useState(0)
   const [auditAction, setAuditAction] = useState('')
@@ -224,6 +268,10 @@ export default function CrmAdmin({ lang }) {
         detail: 'Detail',
         status: 'Status',
         filterAll: 'All statuses',
+        filterAllTypes: 'All types',
+        projectType: 'Project type',
+        dateFrom: 'From',
+        dateTo: 'To',
         search: 'Search',
         searchQuotes: 'Search quoteRef or id',
         searchLeads: 'Search name, email, or quoteRef',
@@ -304,6 +352,10 @@ export default function CrmAdmin({ lang }) {
         detail: '详情',
         status: '状态',
         filterAll: '全部状态',
+        filterAllTypes: '全部类型',
+        projectType: '项目类型',
+        dateFrom: '起',
+        dateTo: '止',
         search: '搜索',
         searchQuotes: '搜索 quoteRef 或 id',
         searchLeads: '搜索姓名、邮箱或 quoteRef',
@@ -348,9 +400,16 @@ export default function CrmAdmin({ lang }) {
       const nextQuoteStatus = overrides.quoteStatus ?? quoteStatus
       const nextQuoteOffset = overrides.quoteOffset ?? quoteOffset
       const nextQuoteQ = overrides.quoteQ ?? quoteQ
+      const nextQuoteProjectType =
+        overrides.quoteProjectType ?? quoteProjectType
+      const nextQuoteFrom = overrides.quoteFrom ?? quoteFrom
+      const nextQuoteTo = overrides.quoteTo ?? quoteTo
       const nextLeadStatus = overrides.leadStatus ?? leadStatus
       const nextLeadOffset = overrides.leadOffset ?? leadOffset
       const nextLeadQ = overrides.leadQ ?? leadQ
+      const nextLeadProjectType = overrides.leadProjectType ?? leadProjectType
+      const nextLeadFrom = overrides.leadFrom ?? leadFrom
+      const nextLeadTo = overrides.leadTo ?? leadTo
       const nextAuditAction = overrides.auditAction ?? auditAction
       const nextAuditOffset = overrides.auditOffset ?? auditOffset
       demoFullRef.current = state
@@ -363,7 +422,12 @@ export default function CrmAdmin({ lang }) {
         PAGE_SIZE,
         'draft',
         nextQuoteQ,
-        matchesQuoteSearch
+        matchesQuoteSearch,
+        {
+          projectType: nextQuoteProjectType,
+          from: nextQuoteFrom,
+          to: nextQuoteTo,
+        }
       )
       const l = pageRows(
         state.leads,
@@ -372,7 +436,12 @@ export default function CrmAdmin({ lang }) {
         PAGE_SIZE,
         'new',
         nextLeadQ,
-        matchesLeadSearch
+        matchesLeadSearch,
+        {
+          projectType: nextLeadProjectType,
+          from: nextLeadFrom,
+          to: nextLeadTo,
+        }
       )
       const a = pageDemoAudit(nextAuditAction || '', nextAuditOffset, PAGE_SIZE)
       setQuotes(q.items)
@@ -396,9 +465,15 @@ export default function CrmAdmin({ lang }) {
       quoteStatus,
       quoteOffset,
       quoteQ,
+      quoteProjectType,
+      quoteFrom,
+      quoteTo,
       leadStatus,
       leadOffset,
       leadQ,
+      leadProjectType,
+      leadFrom,
+      leadTo,
       auditAction,
       auditOffset,
       seriesGrain,
@@ -422,6 +497,9 @@ export default function CrmAdmin({ lang }) {
               offset: quoteOffset,
               status: quoteStatus || undefined,
               q: quoteQ.trim() || undefined,
+              projectType: quoteProjectType || undefined,
+              from: quoteFrom || undefined,
+              to: quoteTo || undefined,
             })
           : Promise.resolve(empty),
         tok
@@ -429,6 +507,9 @@ export default function CrmAdmin({ lang }) {
               offset: leadOffset,
               status: leadStatus || undefined,
               q: leadQ.trim() || undefined,
+              projectType: leadProjectType || undefined,
+              from: leadFrom || undefined,
+              to: leadTo || undefined,
             })
           : Promise.resolve(empty),
         tok ? listLeadsRecent(apiBase, tok, 100) : Promise.resolve(empty),
@@ -448,9 +529,15 @@ export default function CrmAdmin({ lang }) {
     quoteOffset,
     quoteStatus,
     quoteQ,
+    quoteProjectType,
+    quoteFrom,
+    quoteTo,
     leadOffset,
     leadStatus,
     leadQ,
+    leadProjectType,
+    leadFrom,
+    leadTo,
     seriesGrain,
   ])
 
@@ -480,7 +567,7 @@ export default function CrmAdmin({ lang }) {
 
   const liveKey =
     !useDemo && apiBase && token
-      ? `${apiBase}\n${token}\n${quoteStatus}\n${quoteOffset}\n${quoteQ}\n${leadStatus}\n${leadOffset}\n${leadQ}\n${seriesGrain}`
+      ? `${apiBase}\n${token}\n${quoteStatus}\n${quoteOffset}\n${quoteQ}\n${quoteProjectType}\n${quoteFrom}\n${quoteTo}\n${leadStatus}\n${leadOffset}\n${leadQ}\n${leadProjectType}\n${leadFrom}\n${leadTo}\n${seriesGrain}`
       : null
   const publicStatsKey =
     !useDemo && apiBase && !token.trim()
@@ -736,6 +823,72 @@ export default function CrmAdmin({ lang }) {
     }
   }
 
+  function handleQuoteProjectTypeChange(next) {
+    setQuoteProjectType(next)
+    setQuoteOffset(0)
+    if (useDemo) {
+      applyDemoState(loadCrmDemoState(), {
+        quoteProjectType: next,
+        quoteOffset: 0,
+      })
+    }
+  }
+
+  function handleLeadProjectTypeChange(next) {
+    setLeadProjectType(next)
+    setLeadOffset(0)
+    if (useDemo) {
+      applyDemoState(loadCrmDemoState(), {
+        leadProjectType: next,
+        leadOffset: 0,
+      })
+    }
+  }
+
+  function handleQuoteFromChange(next) {
+    setQuoteFrom(next)
+    setQuoteOffset(0)
+    if (useDemo) {
+      applyDemoState(loadCrmDemoState(), {
+        quoteFrom: next,
+        quoteOffset: 0,
+      })
+    }
+  }
+
+  function handleQuoteToChange(next) {
+    setQuoteTo(next)
+    setQuoteOffset(0)
+    if (useDemo) {
+      applyDemoState(loadCrmDemoState(), {
+        quoteTo: next,
+        quoteOffset: 0,
+      })
+    }
+  }
+
+  function handleLeadFromChange(next) {
+    setLeadFrom(next)
+    setLeadOffset(0)
+    if (useDemo) {
+      applyDemoState(loadCrmDemoState(), {
+        leadFrom: next,
+        leadOffset: 0,
+      })
+    }
+  }
+
+  function handleLeadToChange(next) {
+    setLeadTo(next)
+    setLeadOffset(0)
+    if (useDemo) {
+      applyDemoState(loadCrmDemoState(), {
+        leadTo: next,
+        leadOffset: 0,
+      })
+    }
+  }
+
   function handleQuotePage(delta) {
     const next = Math.max(0, quoteOffset + delta)
     setQuoteOffset(next)
@@ -805,6 +958,13 @@ export default function CrmAdmin({ lang }) {
       resource === 'quotes'
         ? quoteQ.trim() || undefined
         : leadQ.trim() || undefined
+    const projectType =
+      resource === 'quotes'
+        ? quoteProjectType || undefined
+        : leadProjectType || undefined
+    const from =
+      resource === 'quotes' ? quoteFrom || undefined : leadFrom || undefined
+    const to = resource === 'quotes' ? quoteTo || undefined : leadTo || undefined
     ;(async () => {
       setLoading(true)
       setError('')
@@ -814,7 +974,7 @@ export default function CrmAdmin({ lang }) {
           token.trim(),
           resource,
           format,
-          { status, q }
+          { status, q, projectType, from, to }
         )
         downloadBlob(filename, blob)
       } catch (e) {
@@ -885,7 +1045,13 @@ export default function CrmAdmin({ lang }) {
       useDemo,
       error,
       hasToken: Boolean(token.trim()),
-      filtered: Boolean(quoteStatus || quoteQ.trim()),
+      filtered: Boolean(
+        quoteStatus ||
+          quoteQ.trim() ||
+          quoteProjectType ||
+          quoteFrom ||
+          quoteTo
+      ),
       emptyDefault: t.emptyQuotes,
       emptyNeedToken: t.emptyNeedToken,
       emptyFiltered: t.emptyFiltered,
@@ -898,7 +1064,9 @@ export default function CrmAdmin({ lang }) {
       useDemo,
       error,
       hasToken: Boolean(token.trim()),
-      filtered: Boolean(leadStatus || leadQ.trim()),
+      filtered: Boolean(
+        leadStatus || leadQ.trim() || leadProjectType || leadFrom || leadTo
+      ),
       emptyDefault: t.emptyLeads,
       emptyNeedToken: t.emptyNeedToken,
       emptyFiltered: t.emptyFiltered,
@@ -1237,6 +1405,41 @@ export default function CrmAdmin({ lang }) {
                   ))}
                 </select>
               </label>
+              <label className="crm-admin-filter">
+                <span>{t.projectType}</span>
+                <select
+                  value={quoteProjectType}
+                  onChange={(e) =>
+                    handleQuoteProjectTypeChange(e.target.value)
+                  }
+                  aria-label={t.projectType}
+                >
+                  <option value="">{t.filterAllTypes}</option>
+                  {PROJECT_TYPES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="crm-admin-filter">
+                <span>{t.dateFrom}</span>
+                <input
+                  type="date"
+                  value={quoteFrom}
+                  onChange={(e) => handleQuoteFromChange(e.target.value)}
+                  aria-label={t.dateFrom}
+                />
+              </label>
+              <label className="crm-admin-filter">
+                <span>{t.dateTo}</span>
+                <input
+                  type="date"
+                  value={quoteTo}
+                  onChange={(e) => handleQuoteToChange(e.target.value)}
+                  aria-label={t.dateTo}
+                />
+              </label>
               <label className="crm-admin-filter crm-admin-search">
                 <span>{t.search}</span>
                 <input
@@ -1419,6 +1622,39 @@ export default function CrmAdmin({ lang }) {
                     </option>
                   ))}
                 </select>
+              </label>
+              <label className="crm-admin-filter">
+                <span>{t.projectType}</span>
+                <select
+                  value={leadProjectType}
+                  onChange={(e) => handleLeadProjectTypeChange(e.target.value)}
+                  aria-label={t.projectType}
+                >
+                  <option value="">{t.filterAllTypes}</option>
+                  {PROJECT_TYPES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="crm-admin-filter">
+                <span>{t.dateFrom}</span>
+                <input
+                  type="date"
+                  value={leadFrom}
+                  onChange={(e) => handleLeadFromChange(e.target.value)}
+                  aria-label={t.dateFrom}
+                />
+              </label>
+              <label className="crm-admin-filter">
+                <span>{t.dateTo}</span>
+                <input
+                  type="date"
+                  value={leadTo}
+                  onChange={(e) => handleLeadToChange(e.target.value)}
+                  aria-label={t.dateTo}
+                />
               </label>
               <label className="crm-admin-filter crm-admin-search">
                 <span>{t.search}</span>
