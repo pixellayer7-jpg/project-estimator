@@ -71,7 +71,16 @@ export default function Proposal({
     const clientName = quoteInput?.clientName || ''
     const type =
       projectTypes.find((t) => t.id === projectType) || projectTypes[0]
-    const { min, max } = calculateQuote(type.id, addOnIds, extraSections)
+    const calculated = calculateQuote(type.id, addOnIds, extraSections)
+    const storedMin = Number(quoteInput?.min)
+    const storedMax = Number(quoteInput?.max)
+    const useStoredRange =
+      Number.isFinite(storedMin) &&
+      Number.isFinite(storedMax) &&
+      storedMin > 0 &&
+      storedMax >= storedMin
+    const min = useStoredRange ? storedMin : calculated.min
+    const max = useStoredRange ? storedMax : calculated.max
     const fee = suggestedFee(min, max)
     const deposit = Math.round(fee * 0.5)
     const addOnLabels = addOnIds
@@ -103,24 +112,34 @@ export default function Proposal({
     }
   }, [quoteInput, en])
 
+  const liveShareId = quoteInput?.apiId || model.quoteRef
+  const liveApi = Boolean(quoteInput?.liveApi && liveShareId)
   const shareUrl = buildProposalUrl({
     base: ESTIMATOR_URL,
     tab,
-    projectType: model.projectType,
-    addOnIds: model.addOnIds,
-    extraSections: model.extraSections,
-    quoteRef: model.quoteRef,
-    lang,
-    clientName: model.clientName,
+    ...(liveApi
+      ? { quoteRef: liveShareId, lang }
+      : {
+          projectType: model.projectType,
+          addOnIds: model.addOnIds,
+          extraSections: model.extraSections,
+          quoteRef: model.quoteRef,
+          lang,
+          clientName: model.clientName,
+        }),
   })
   const portalUrl = buildPortalQuoteUrl({
     base: ESTIMATOR_URL,
-    projectType: model.projectType,
-    addOnIds: model.addOnIds,
-    extraSections: model.extraSections,
-    quoteRef: model.quoteRef,
-    lang,
-    clientName: model.clientName,
+    ...(liveApi
+      ? { quoteRef: liveShareId, lang }
+      : {
+          projectType: model.projectType,
+          addOnIds: model.addOnIds,
+          extraSections: model.extraSections,
+          quoteRef: model.quoteRef,
+          lang,
+          clientName: model.clientName,
+        }),
   })
 
   useEffect(() => {
@@ -139,12 +158,13 @@ export default function Proposal({
 
   const t = en
     ? {
-        badge: 'Shareable proposal',
+        badge: liveApi ? 'Live quote (API)' : 'Shareable proposal',
         eyebrow: 'PixelLayer L.L.C',
         sow: 'Statement of Work',
         invoice: 'Deposit invoice',
-        notice:
-          'Generated from the public calculator — indicative until signed. Same URL works without API secrets.',
+        notice: liveApi
+          ? 'Loaded from the saved quote API — indicative until signed. Share links can carry only the quote ID.'
+          : 'Generated from the public calculator — indicative until signed. Same URL works without API secrets.',
         accept: 'Accept this scope',
         accepted: 'Scope accepted',
         print: 'Print / Save as PDF',
@@ -198,12 +218,13 @@ export default function Proposal({
         clientSign: 'Client',
       }
     : {
-        badge: '可分享提案',
+        badge: liveApi ? '线上报价（API）' : '可分享提案',
         eyebrow: 'PixelLayer L.L.C',
         sow: '工作说明书',
         invoice: '定金发票',
-        notice:
-          '由公开计算器生成 — 签署前仅供参考。同一链接无需 API 密钥即可打开。',
+        notice: liveApi
+          ? '已从线上报价 API 加载 — 签署前仅供参考。分享链接可以只带报价编号。'
+          : '由公开计算器生成 — 签署前仅供参考。同一链接无需 API 密钥即可打开。',
         accept: '接受此范围',
         accepted: '范围已接受',
         print: '打印 / 另存为 PDF',

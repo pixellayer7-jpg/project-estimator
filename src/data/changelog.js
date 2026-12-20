@@ -4,6 +4,22 @@
  */
 export const changelogEntries = [
   {
+    version: '2.12.0',
+    date: '2026-12-19',
+    titleEn: 'Proposal hydrate by quote UUID',
+    titleZh: '提案页按报价 UUID 回填',
+    highlightsEn: [
+      'With `VITE_QUOTE_API_URL`, `?proposal=sow&ref=<uuid>` (or `load=`) GETs the saved quote from estimator-api',
+      'Shows a Live quote (API) badge; share/portal links can carry only the saved API id; URL params remain the fallback',
+      'After Save online copy, Open proposal / portal use `?ref=<api-id>` so the client link stays short',
+    ],
+    highlightsZh: [
+      '配置 `VITE_QUOTE_API_URL` 后，`?proposal=sow&ref=<uuid>`（或 `load=`）从 estimator-api 拉取已保存报价',
+      '显示线上报价徽章；分享/门户链接可以只带已保存的 API 编号；失败时回退到链接参数',
+      '保存线上副本后，打开提案/门户使用 `?ref=<api-id>`，客户链接保持简短',
+    ],
+  },
+  {
     version: '2.11.0',
     date: '2026-12-19',
     titleEn: 'CRM stays interview-safe when the live API is wired',

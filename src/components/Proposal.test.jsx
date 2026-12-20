@@ -213,6 +213,58 @@ describe('Proposal', () => {
     expect(screen.getByText('无')).toBeInTheDocument()
   })
 
+  it('shows a live API badge and short share links when hydrated', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(writeText)
+    const user = userEvent.setup()
+    render(
+      <Proposal
+        lang="en"
+        quoteInput={{
+          ...quoteInput,
+          min: 2100,
+          max: 3600,
+          liveApi: true,
+          apiId: 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff',
+        }}
+      />
+    )
+    expect(screen.getByText('Live quote (API)')).toBeInTheDocument()
+    expect(screen.getByText('$2,100 – $3,600 USD')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /Open client portal/i })
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('ref=bbbbbbbb-cccc-4ddd-8eee-ffffffffffff')
+    )
+    expect(
+      screen.getByRole('link', { name: /Open client portal/i })
+    ).not.toHaveAttribute('href', expect.stringContaining('type=website'))
+    await user.click(screen.getByRole('button', { name: 'Copy share link' }))
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringMatching(/proposal=sow/)
+    )
+    expect(writeText.mock.calls[0][0]).toContain(
+      'ref=bbbbbbbb-cccc-4ddd-8eee-ffffffffffff'
+    )
+    expect(writeText.mock.calls[0][0]).not.toContain('type=website')
+  })
+
+  it('recalculates the range when a live quote has invalid stored min/max', () => {
+    render(
+      <Proposal
+        lang="en"
+        quoteInput={{
+          ...quoteInput,
+          min: -1,
+          max: 10,
+          liveApi: true,
+        }}
+      />
+    )
+    expect(screen.getByText('$1,885 – $3,520 USD')).toBeInTheDocument()
+  })
+
   it('shows a copy failure and still accepts when navigation throws', async () => {
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
       new Error('denied')

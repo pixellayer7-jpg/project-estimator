@@ -250,6 +250,8 @@ export default function Calculator({ lang = 'en', onHydratedLang }) {
   const [saveUrl, setSaveUrl] = useState(null)
   const [saveSiteUrl, setSaveSiteUrl] = useState(null)
   const [saveContactUrl, setSaveContactUrl] = useState(null)
+  const [savedApiId, setSavedApiId] = useState('')
+  const [savedApiKey, setSavedApiKey] = useState(null)
   const [saveContactState, setSaveContactState] = useState('idle')
   const [saveErr, setSaveErr] = useState('')
   const [saveLinkCopyState, setSaveLinkCopyState] = useState('idle')
@@ -312,6 +314,14 @@ export default function Calculator({ lang = 'en', onHydratedLang }) {
     setSaveSiteLinkCopyState('idle')
   }
 
+  if (savedApiId && savedApiKey === null) {
+    setSavedApiKey(quoteKey)
+  }
+  if (savedApiId && savedApiKey !== null && savedApiKey !== quoteKey) {
+    setSavedApiId('')
+    setSavedApiKey(null)
+  }
+
   useEffect(() => {
     saveAbortRef.current?.abort()
   }, [quoteKey])
@@ -342,6 +352,8 @@ export default function Calculator({ lang = 'en', onHydratedLang }) {
           saveQuoteRef(rowRef)
         }
         saveEstimatorForm(nextForm)
+        setSavedApiKey(null)
+        setSavedApiId(loadId)
         setLoadRemote('ok')
         if (rowLang) onHydratedLang?.(rowLang)
         if (stripUrl) {
@@ -416,6 +428,8 @@ export default function Calculator({ lang = 'en', onHydratedLang }) {
     setSaveState('idle')
     setSaveUrl(null)
     setSaveSiteUrl(null)
+    setSavedApiId('')
+    setSavedApiKey(null)
     setSaveErr('')
     setSaveLinkCopyState('idle')
     setSaveSiteLinkCopyState('idle')
@@ -599,6 +613,8 @@ export default function Calculator({ lang = 'en', onHydratedLang }) {
       const viewUrl = `${quoteApiBase}/api/v1/quotes/${data.id}`
       setSaveState('ok')
       setSaveUrl(viewUrl)
+      setSavedApiId(data.id)
+      setSavedApiKey(quoteKey)
       saveLastQuoteId(data.id)
       setSaveContactUrl(
         data.links?.contact ||
@@ -960,12 +976,16 @@ export default function Calculator({ lang = 'en', onHydratedLang }) {
               href={buildProposalUrl({
                 base: ESTIMATOR_URL,
                 tab: 'sow',
-                projectType,
-                addOnIds,
-                extraSections,
-                quoteRef,
-                lang,
-                clientName,
+                ...(quoteApiBase && savedApiId
+                  ? { quoteRef: savedApiId, lang, clientName }
+                  : {
+                      projectType,
+                      addOnIds,
+                      extraSections,
+                      quoteRef,
+                      lang,
+                      clientName,
+                    }),
               })}
               className="btn btn-primary"
               aria-label={t.proposalOpenAria}
@@ -975,12 +995,16 @@ export default function Calculator({ lang = 'en', onHydratedLang }) {
             <a
               href={buildPortalQuoteUrl({
                 base: ESTIMATOR_URL,
-                projectType,
-                addOnIds,
-                extraSections,
-                quoteRef,
-                lang,
-                clientName,
+                ...(quoteApiBase && savedApiId
+                  ? { quoteRef: savedApiId, lang, clientName }
+                  : {
+                      projectType,
+                      addOnIds,
+                      extraSections,
+                      quoteRef,
+                      lang,
+                      clientName,
+                    }),
               })}
               className="btn btn-primary"
               aria-label={t.portalPreviewAria}

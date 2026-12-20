@@ -283,6 +283,12 @@ describe('Calculator', () => {
     ).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByText(quoteRefRow)).toBeInTheDocument()
     expect(replaceState).toHaveBeenCalled()
+    expect(
+      screen.getByRole('link', { name: /shareable in-app proposal/i })
+    ).toHaveAttribute('href', expect.stringContaining(`ref=${loadId}`))
+    expect(
+      screen.getByRole('link', { name: /shareable in-app proposal/i })
+    ).not.toHaveAttribute('href', expect.stringContaining('type=website'))
     replaceState.mockRestore()
   })
 
@@ -628,6 +634,12 @@ describe('Calculator', () => {
         name: /open contact form with this estimate/i,
       })
     ).toHaveAttribute('href', `https://landing.example/1/?quote=${id}#contact`)
+    expect(
+      screen.getByRole('link', { name: /shareable in-app proposal/i })
+    ).toHaveAttribute('href', expect.stringContaining(`ref=${id}`))
+    expect(
+      screen.getByRole('link', { name: /shareable in-app proposal/i })
+    ).not.toHaveAttribute('href', expect.stringContaining('type=landing'))
     navigator.clipboard.writeText = vi.fn().mockResolvedValue(undefined)
     await user.click(copy)
     expect(copy).toHaveTextContent('Link copied!')

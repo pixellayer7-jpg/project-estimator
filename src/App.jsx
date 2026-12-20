@@ -1,11 +1,4 @@
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import Calculator from './components/Calculator'
 import PricingOverview from './components/PricingOverview'
 import EcosystemStrip from './components/EcosystemStrip'
@@ -23,6 +16,10 @@ import {
 } from './utils/portalFromQuote'
 import { isQuoteAccepted } from './utils/portalAcceptStore'
 import { loadPortalProject, shouldFetchLivePortal } from './utils/portalLive'
+import {
+  loadProposalQuote,
+  shouldFetchLiveProposal,
+} from './utils/proposalLive'
 import { scrollToEstimatorSectionFromLocation } from './utils/estimatorSection'
 
 const ContactForm = lazy(() => import('./components/ContactForm'))
@@ -77,25 +74,35 @@ function resolvePortalProjectSync(kind) {
   }
 }
 
+function resolveProposalQuoteSync() {
+  return {
+    status: 'local',
+    quoteInput: { ...resolveQuoteInputFromLocation(), liveApi: false },
+    error: '',
+  }
+}
+
 export default function App() {
   const [showAdmin] = useState(detectAdminMode)
   const [portalKind] = useState(detectPortalKind)
   const [proposalTab] = useState(detectProposalTab)
   const showProposal = Boolean(proposalTab)
   const showPortal = Boolean(portalKind) && !showProposal
-  const quoteInput = useMemo(
-    () =>
-      showProposal || portalKind === 'quote'
-        ? resolveQuoteInputFromLocation()
-        : null,
-    [showProposal, portalKind]
-  )
   const [portalState, setPortalState] = useState(() => {
     if (!portalKind) return { status: 'idle', project: null, error: '' }
     if (shouldFetchLivePortal(portalKind)) {
       return { status: 'loading', project: null, error: '' }
     }
     return resolvePortalProjectSync(portalKind)
+  })
+  const [proposalState, setProposalState] = useState(() => {
+    if (!showProposal) {
+      return { status: 'idle', quoteInput: null, error: '' }
+    }
+    if (shouldFetchLiveProposal(showProposal)) {
+      return { status: 'loading', quoteInput: null, error: '' }
+    }
+    return resolveProposalQuoteSync()
   })
   const [lang, setLang] = useState(() => {
     try {
@@ -178,6 +185,42 @@ export default function App() {
     }
   }, [portalKind])
 
+  useEffect(() => {
+    if (!showProposal || !shouldFetchLiveProposal(showProposal))
+      return undefined
+    const ac = new AbortController()
+    let active = true
+    ;(async () => {
+      try {
+        const result = await loadProposalQuote({
+          showProposal,
+          signal: ac.signal,
+        })
+        if (!active) return
+        setProposalState({
+          status: result.status,
+          quoteInput: result.quoteInput,
+          error: result.error || '',
+        })
+        if (result.lang === 'en' || result.lang === 'zh') {
+          setLang(result.lang)
+        }
+      } catch (e) {
+        if (ac.signal.aborted) return
+        const fallback = resolveProposalQuoteSync()
+        setProposalState({
+          ...fallback,
+          status: 'fallback',
+          error: e instanceof Error ? e.message : String(e),
+        })
+      }
+    })()
+    return () => {
+      active = false
+      ac.abort()
+    }
+  }, [showProposal])
+
   const handleHydratedLang = useCallback((next) => {
     if (next === 'en' || next === 'zh') setLang(next)
   }, [])
@@ -259,13 +302,28 @@ export default function App() {
       <EcosystemStrip lang={lang} />
       <main id="main-content">
         {showProposal ? (
-          <Suspense fallback={<p role="status">Loading proposal…</p>}>
-            <Proposal
-              lang={lang}
-              quoteInput={quoteInput}
-              initialTab={proposalTab}
-            />
-          </Suspense>
+          proposalState.status === 'loading' || !proposalState.quoteInput ? (
+            <p role="status" className="container portal-api-status">
+              {lang === 'zh'
+                ? '正在从报价 API 加载提案…'
+                : 'Loading proposal from quote API…'}
+            </p>
+          ) : (
+            <Suspense fallback={<p role="status">Loading proposal…</p>}>
+              {proposalState.status === 'fallback' && proposalState.error ? (
+                <p role="status" className="container portal-api-fallback">
+                  {lang === 'zh'
+                    ? `线上报价加载失败（${proposalState.error}），已改用链接参数。`
+                    : `Live quote failed (${proposalState.error}); using URL params instead.`}
+                </p>
+              ) : null}
+              <Proposal
+                lang={lang}
+                quoteInput={proposalState.quoteInput}
+                initialTab={proposalTab}
+              />
+            </Suspense>
+          )
         ) : showPortal ? (
           portalState.status === 'loading' || !portalState.project ? (
             <p role="status" className="container portal-api-status">

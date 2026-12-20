@@ -249,6 +249,118 @@ describe('App', () => {
     expect(await screen.findByText(/线上报价加载失败/i)).toBeInTheDocument()
   })
 
+  it('hydrates ?proposal=sow from live API when VITE_QUOTE_API_URL is set', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    const loadId = 'aaaaaaaa-bbbb-4ccc-8aaa-eeeeeeeeeeee'
+    window.history.replaceState({}, '', `/?proposal=sow&ref=${loadId}`)
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          id: loadId,
+          projectType: 'website',
+          addOnIds: ['i18n'],
+          extraSections: '2',
+          min: 2100,
+          max: 3600,
+          lang: 'en',
+          quoteRef: 'cccccccc-dddd-4eee-8fff-aaaaaaaaaaaa',
+        }),
+    })
+    render(<App />)
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Statement of Work',
+      })
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Live quote \(API\)/i)).toBeInTheDocument()
+    expect(screen.getByText('$2,100 – $3,600 USD')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /Open client portal/i })
+    ).toHaveAttribute('href', expect.stringContaining(`ref=${loadId}`))
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      `https://api.example.com/api/v1/quotes/${loadId}`,
+      expect.objectContaining({ method: 'GET' })
+    )
+  })
+
+  it('falls back to URL quote when live proposal API fails', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    const loadId = 'aaaaaaaa-bbbb-4ccc-8bbb-eeeeeeeeeeee'
+    window.history.replaceState(
+      {},
+      '',
+      `/?proposal=sow&type=landing&ref=${loadId}`
+    )
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      text: async () => JSON.stringify({ error: 'Not found' }),
+    })
+    render(<App />)
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Statement of Work',
+      })
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Live quote failed/i)).toBeInTheDocument()
+    expect(screen.getByText(/Shareable proposal/i)).toBeInTheDocument()
+  })
+
+  it('shows Chinese loading and live copy for proposal hydrate', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    const loadId = 'aaaaaaaa-bbbb-4ccc-8eee-eeeeeeeeeeee'
+    window.history.replaceState({}, '', `/?proposal=sow&ref=${loadId}&lang=zh`)
+    let resolveFetch
+    globalThis.fetch = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve
+        })
+    )
+    render(<App />)
+    expect(
+      await screen.findByText(/正在从报价 API 加载提案/i)
+    ).toBeInTheDocument()
+    resolveFetch({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          id: loadId,
+          projectType: 'landing',
+          addOnIds: [],
+          extraSections: '0',
+          min: 800,
+          max: 1200,
+          lang: 'zh',
+          quoteRef: loadId,
+        }),
+    })
+    expect(await screen.findByText(/线上报价（API）/i)).toBeInTheDocument()
+    expect(document.documentElement.lang).toBe('zh-CN')
+  })
+
+  it('shows Chinese fallback copy when live proposal fetch fails', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    const loadId = 'aaaaaaaa-bbbb-4ccc-8ddd-ffffffffeeee'
+    window.history.replaceState(
+      {},
+      '',
+      `/?proposal=invoice&type=landing&ref=${loadId}&lang=zh`
+    )
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+      text: async () => JSON.stringify({ error: 'Server error' }),
+    })
+    render(<App />)
+    expect(await screen.findByText(/线上报价加载失败/i)).toBeInTheDocument()
+  })
+
   it('routes ?proposal=sow from calculator query params', async () => {
     window.history.replaceState(
       {},
@@ -368,6 +480,79 @@ describe('App', () => {
       await screen.findByRole('link', { name: '跳到项目状态' })
     ).toBeInTheDocument()
     expect(document.title).toMatch(/客户项目状态/)
+  })
+
+  it('ignores a live proposal result after unmount', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    const loadId = 'aaaaaaaa-bbbb-4ccc-8fff-eeeeeeeeeeee'
+    window.history.replaceState({}, '', `/?proposal=sow&ref=${loadId}`)
+    let resolveFetch
+    globalThis.fetch = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve
+        })
+    )
+    const view = render(<App />)
+    expect(
+      await screen.findByText(/Loading proposal from quote API/i)
+    ).toBeInTheDocument()
+    view.unmount()
+    resolveFetch({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          id: loadId,
+          projectType: 'landing',
+          addOnIds: [],
+          extraSections: '0',
+          min: 800,
+          max: 1200,
+          quoteRef: loadId,
+        }),
+    })
+    await waitFor(() => {
+      expect(globalThis.fetch).toHaveBeenCalled()
+    })
+  })
+
+  it('falls back when the live proposal loader throws', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    const loadId = 'aaaaaaaa-bbbb-4ccc-8aaa-ffffffffffff'
+    window.history.replaceState(
+      {},
+      '',
+      `/?proposal=sow&type=landing&ref=${loadId}`
+    )
+    const proposalLive = await import('./utils/proposalLive')
+    vi.spyOn(proposalLive, 'loadProposalQuote').mockRejectedValue(
+      new Error('loader down')
+    )
+    render(<App />)
+    expect(await screen.findByText(/Live quote failed/i)).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Statement of Work',
+      })
+    ).toBeInTheDocument()
+  })
+
+  it('stringifies a non-Error live proposal loader failure', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    const loadId = 'aaaaaaaa-bbbb-4ccc-8bbb-ffffffffffff'
+    window.history.replaceState(
+      {},
+      '',
+      `/?proposal=sow&type=landing&ref=${loadId}`
+    )
+    const proposalLive = await import('./utils/proposalLive')
+    vi.spyOn(proposalLive, 'loadProposalQuote').mockRejectedValue('nope')
+    render(<App />)
+    expect(
+      await screen.findByText(/Live quote failed \(nope\)/i)
+    ).toBeInTheDocument()
   })
 
   it('survives a blocked language read from localStorage', () => {
