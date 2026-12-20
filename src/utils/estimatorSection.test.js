@@ -43,4 +43,8 @@ describe('estimatorSection', () => {
     expect(id).toBe('contact')
     expect(el.scrollIntoView).toHaveBeenCalled()
   })
+
+  it('returns null when location is missing', () => {
+    expect(scrollToEstimatorSectionFromLocation(null)).toBeNull()
+  })
 })

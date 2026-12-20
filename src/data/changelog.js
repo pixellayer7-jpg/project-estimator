@@ -4,6 +4,18 @@
  */
 export const changelogEntries = [
   {
+    version: '2.12.1',
+    date: '2026-12-19',
+    titleEn: 'Proposal hydrate coverage for CI',
+    titleZh: '提案回填覆盖率补齐 CI',
+    highlightsEn: [
+      'Adds abort, share-link, and fallback tests so proposal hydrate stays above the coverage gates on Linux CI',
+    ],
+    highlightsZh: [
+      '补上中止、分享链接与回退测试，使提案回填在 Linux CI 上仍高于覆盖率门槛',
+    ],
+  },
+  {
     version: '2.12.0',
     date: '2026-12-19',
     titleEn: 'Proposal hydrate by quote UUID',

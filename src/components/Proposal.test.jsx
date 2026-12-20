@@ -265,6 +265,20 @@ describe('Proposal', () => {
     expect(screen.getByText('$1,885 – $3,520 USD')).toBeInTheDocument()
   })
 
+  it('shows the Chinese live API badge', () => {
+    render(
+      <Proposal
+        lang="zh"
+        quoteInput={{
+          ...quoteInput,
+          liveApi: true,
+          apiId: 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff',
+        }}
+      />
+    )
+    expect(screen.getByText('线上报价（API）')).toBeInTheDocument()
+  })
+
   it('shows a copy failure and still accepts when navigation throws', async () => {
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
       new Error('denied')

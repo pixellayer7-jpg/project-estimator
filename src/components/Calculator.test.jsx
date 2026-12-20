@@ -655,6 +655,32 @@ describe('Calculator', () => {
     expect(copy).toHaveTextContent('Copy link')
   })
 
+  it('drops the short API share links after the saved quote changes', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    const id = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      text: async () =>
+        JSON.stringify({
+          id,
+          createdAt: '2026-01-01T00:00:00.000Z',
+        }),
+    })
+    const user = userEvent.setup()
+    render(<Calculator lang="en" />)
+    await user.click(screen.getByRole('button', { name: /save online copy/i }))
+    expect(
+      await screen.findByRole('link', { name: /shareable in-app proposal/i })
+    ).toHaveAttribute('href', expect.stringContaining(`ref=${id}`))
+    await user.click(
+      screen.getByRole('radio', { name: /Company \/ Agency Website/i })
+    )
+    expect(
+      screen.getByRole('link', { name: /shareable in-app proposal/i })
+    ).toHaveAttribute('href', expect.stringContaining('type=website'))
+  })
+
   it('copies the calculator load link and shows success feedback', async () => {
     vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
     vi.stubEnv('VITE_SITE_URL', 'https://calc.example.com')

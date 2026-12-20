@@ -38,5 +38,8 @@ describe('statsSeries', () => {
     expect(bucketCreatedAt('week', new Date())).toMatch(/^20\d{2}-W\d{2}$/)
     expect(bucketCreatedAt('day', '')).toBeNull()
     expect(fillSeries(['x'], null)).toEqual([{ bucket: 'x', count: 0 }])
+    expect(
+      fillSeries(['x'], [null, { bucket: null }, { bucket: 'x', count: 4 }])
+    ).toEqual([{ bucket: 'x', count: 4 }])
   })
 })

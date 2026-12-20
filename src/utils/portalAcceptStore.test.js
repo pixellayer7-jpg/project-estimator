@@ -52,6 +52,10 @@ describe('portalAcceptStore', () => {
   it('guards empty ids, corrupt storage, and stage transitions', () => {
     expect(acceptQuote('')).toBe(false)
     expect(markDepositSent('')).toBe(false)
+    expect(markDepositSent('aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee')).toBe(false)
+    expect(isKickoffComplete('aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee')).toBe(
+      false
+    )
     expect(
       setKickoffItem('aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', 'logo', true)
     ).toBe(false)

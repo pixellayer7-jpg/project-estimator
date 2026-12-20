@@ -208,6 +208,12 @@ describe('sanitizeClientName and siteBase fallbacks', () => {
     expect(url).toContain('pixellayer7-jpg.github.io/project-estimator')
     expect(url).toContain('portal=quote')
     expect(
+      buildPortalQuoteUrl({
+        base: 'https://calc.example.com/estimator',
+        projectType: 'landing',
+      })
+    ).toContain('https://calc.example.com/estimator/?')
+    expect(
       buildProposalUrl({ base: '::::', tab: 'sow', projectType: 'landing' })
     ).toContain('proposal=sow')
   })

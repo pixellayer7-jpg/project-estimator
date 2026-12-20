@@ -517,6 +517,50 @@ describe('App', () => {
     })
   })
 
+  it('ignores an aborted live proposal fetch after unmount', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    const loadId = 'aaaaaaaa-bbbb-4ccc-8aaa-dddddddddddd'
+    window.history.replaceState({}, '', `/?proposal=sow&ref=${loadId}`)
+    let rejectFetch
+    globalThis.fetch = vi.fn(
+      () =>
+        new Promise((_, reject) => {
+          rejectFetch = reject
+        })
+    )
+    const view = render(<App />)
+    expect(
+      await screen.findByText(/Loading proposal from quote API/i)
+    ).toBeInTheDocument()
+    view.unmount()
+    rejectFetch(new Error('aborted'))
+    await waitFor(() => {
+      expect(globalThis.fetch).toHaveBeenCalled()
+    })
+  })
+
+  it('ignores an aborted live portal fetch after unmount', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    const loadId = 'aaaaaaaa-bbbb-4ccc-8bbb-dddddddddddd'
+    window.history.replaceState({}, '', `/?portal=quote&ref=${loadId}`)
+    let rejectFetch
+    globalThis.fetch = vi.fn(
+      () =>
+        new Promise((_, reject) => {
+          rejectFetch = reject
+        })
+    )
+    const view = render(<App />)
+    expect(
+      await screen.findByText(/Loading client portal from quote API/i)
+    ).toBeInTheDocument()
+    view.unmount()
+    rejectFetch(new Error('aborted'))
+    await waitFor(() => {
+      expect(globalThis.fetch).toHaveBeenCalled()
+    })
+  })
+
   it('falls back when the live proposal loader throws', async () => {
     vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
     const loadId = 'aaaaaaaa-bbbb-4ccc-8aaa-ffffffffffff'

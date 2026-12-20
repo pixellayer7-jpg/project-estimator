@@ -40,6 +40,8 @@ describe('quoteApi', () => {
       extractQuoteIdFromInput(`https://api.test/api/v1/quotes/${id}`)
     ).toBe(id)
     expect(extractQuoteIdFromInput('not-a-quote')).toBe('')
+    expect(extractQuoteIdFromInput('')).toBe('')
+    expect(extractQuoteIdFromInput(null)).toBe('')
   })
 
   it('normalizeQuoteApiBase trims and strips slashes', () => {

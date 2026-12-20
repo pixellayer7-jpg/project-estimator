@@ -30,6 +30,13 @@ describe('shouldFetchLiveProposal', () => {
       shouldFetchLiveProposal(true, '?proposal=sow', 'https://api.test')
     ).toBe(false)
   })
+
+  it('reads search and API defaults from the current page', () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.test')
+    window.history.replaceState({}, '', `/?proposal=sow&ref=${QUOTE_ID}`)
+    expect(shouldFetchLiveProposal(true)).toBe(true)
+    vi.unstubAllEnvs()
+  })
 })
 
 describe('mapApiQuoteToProposalInput', () => {
@@ -67,6 +74,16 @@ describe('mapApiQuoteToProposalInput', () => {
     })
     expect(input.apiId).toBe('bbbbbbbb-cccc-4ddd-8eee-ffffffffffff')
     expect(input.quoteRef).toBe(QUOTE_ID)
+  })
+
+  it('falls back to quoteRef when the API row id is missing', () => {
+    const input = mapApiQuoteToProposalInput({
+      projectType: 'landing',
+      addOnIds: [],
+      extraSections: '0',
+      quoteRef: QUOTE_ID,
+    })
+    expect(input.apiId).toBe(QUOTE_ID)
   })
 
   it('omits invalid stored ranges', () => {
