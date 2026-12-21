@@ -1225,6 +1225,10 @@ input:focus-visible {
   text-transform: uppercase;
 }
 
+.portal-quote-status {
+  letter-spacing: 0.02em;
+}
+
 .portal-hero {
   display: flex;
   justify-content: space-between;

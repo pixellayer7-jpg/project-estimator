@@ -1,9 +1,11 @@
 import { describe, expect, it, beforeEach } from 'vitest'
 import {
+  applyApiQuoteStatus,
   buildPortalFromQuote,
   buildPortalQuoteUrl,
   buildProposalUrl,
   buildQuoteSchedule,
+  normalizeApiQuoteStatus,
   resolveQuoteInputFromLocation,
   sanitizeClientName,
   withDepositMarked,
@@ -302,5 +304,100 @@ describe('withKickoffComplete', () => {
     expect(next.kickoffComplete).toBe(true)
     expect(next.nextAction.owner.en).toBe('PixelLayer')
     expect(next.nextAction.text.en).toMatch(/Kickoff checklist complete/i)
+  })
+})
+
+describe('normalizeApiQuoteStatus', () => {
+  it('keeps known statuses and falls back to draft', () => {
+    expect(normalizeApiQuoteStatus('SENT')).toBe('sent')
+    expect(normalizeApiQuoteStatus('accepted')).toBe('accepted')
+    expect(normalizeApiQuoteStatus('declined')).toBe('declined')
+    expect(normalizeApiQuoteStatus('draft')).toBe('draft')
+    expect(normalizeApiQuoteStatus('won')).toBe('draft')
+    expect(normalizeApiQuoteStatus(null)).toBe('draft')
+  })
+})
+
+describe('applyApiQuoteStatus', () => {
+  const now = new Date('2026-08-17T12:00:00Z')
+  const live = () =>
+    buildPortalFromQuote({
+      projectType: 'landing',
+      quoteRef: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+      liveApi: true,
+      now,
+    })
+
+  it('leaves local and demo projects unchanged', () => {
+    const local = buildPortalFromQuote({
+      projectType: 'landing',
+      quoteRef: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+      now,
+    })
+    expect(applyApiQuoteStatus(local, 'sent', now)).toBe(local)
+    expect(applyApiQuoteStatus({ source: 'demo' }, 'accepted', now)).toEqual({
+      source: 'demo',
+    })
+    expect(applyApiQuoteStatus(null, 'sent', now)).toBe(null)
+  })
+
+  it('marks sent quotes with design current', () => {
+    const next = applyApiQuoteStatus(live(), 'sent', now)
+    expect(next.quoteStatus).toBe('sent')
+    expect(next.status).toBe('sent')
+    expect(next.milestones.find((m) => m.id === 'design')?.status).toBe(
+      'current'
+    )
+    expect(next.nextAction.text.en).toMatch(/Quote sent/i)
+  })
+
+  it('accepts live quotes and skips a second acceptance overlay', () => {
+    const accepted = applyApiQuoteStatus(live(), 'accepted', now)
+    expect(accepted.accepted).toBe(true)
+    expect(accepted.quoteStatus).toBe('accepted')
+    expect(accepted.milestones.find((m) => m.id === 'build')?.status).toBe(
+      'current'
+    )
+    const again = applyApiQuoteStatus(accepted, 'accepted', now)
+    expect(again.accepted).toBe(true)
+    expect(again.quoteStatus).toBe('accepted')
+  })
+
+  it('keeps local acceptance when the API status is sent', () => {
+    const accepted = buildPortalFromQuote({
+      projectType: 'landing',
+      quoteRef: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+      liveApi: true,
+      accepted: true,
+      now,
+    })
+    const next = applyApiQuoteStatus(accepted, 'sent', now)
+    expect(next.accepted).toBe(true)
+    expect(next.milestones.find((m) => m.id === 'build')?.status).toBe(
+      'current'
+    )
+  })
+
+  it('pauses declined quotes and resets later milestones', () => {
+    const accepted = buildPortalFromQuote({
+      projectType: 'landing',
+      quoteRef: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+      liveApi: true,
+      accepted: true,
+      now,
+    })
+    const next = applyApiQuoteStatus(accepted, 'declined', now)
+    expect(next.accepted).toBe(false)
+    expect(next.status).toBe('declined')
+    expect(next.milestones.find((m) => m.id === 'design')?.status).toBe(
+      'upcoming'
+    )
+    expect(next.nextAction.text.zh).toMatch(/已被拒绝/)
+  })
+
+  it('stamps draft status on live quotes', () => {
+    const next = applyApiQuoteStatus(live(), 'draft', now)
+    expect(next.quoteStatus).toBe('draft')
+    expect(next.milestones[1].status).toBe('upcoming')
   })
 })

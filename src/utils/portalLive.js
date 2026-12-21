@@ -3,7 +3,9 @@ import { getQuoteById, normalizeQuoteApiBase, QUOTE_UUID_RE } from './quoteApi'
 import { mapQuoteRowToForm } from './quoteHydrate'
 import { isQuoteAccepted } from './portalAcceptStore'
 import {
+  applyApiQuoteStatus,
   buildPortalFromQuote,
+  normalizeApiQuoteStatus,
   resolveQuoteInputFromLocation,
   sanitizeClientName,
 } from './portalFromQuote'
@@ -41,16 +43,24 @@ export function buildPortalFromApiQuote(
   const max = Number(row.max)
   const useStoredRange =
     Number.isFinite(min) && Number.isFinite(max) && min > 0 && max >= min
+  const quoteStatus = normalizeApiQuoteStatus(row.status)
+  const localAccepted = accepted || isQuoteAccepted(quoteRef)
+  const treatAccepted =
+    quoteStatus === 'accepted' || (quoteStatus !== 'declined' && localAccepted)
 
-  return buildPortalFromQuote({
-    ...form,
-    quoteRef,
-    clientName,
-    accepted: accepted || isQuoteAccepted(quoteRef),
-    now,
-    ...(useStoredRange ? { min, max } : {}),
-    liveApi: true,
-  })
+  return applyApiQuoteStatus(
+    buildPortalFromQuote({
+      ...form,
+      quoteRef,
+      clientName,
+      accepted: treatAccepted,
+      now,
+      ...(useStoredRange ? { min, max } : {}),
+      liveApi: true,
+    }),
+    quoteStatus,
+    now
+  )
 }
 
 /**

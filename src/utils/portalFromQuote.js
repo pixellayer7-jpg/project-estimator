@@ -81,6 +81,20 @@ export function sanitizeClientName(raw) {
     .slice(0, 80)
 }
 
+const API_QUOTE_STATUSES = new Set(['draft', 'sent', 'accepted', 'declined'])
+
+/**
+ * Normalize estimator-api quote.status. Unknown values fall back to draft.
+ * @param {unknown} raw
+ * @returns {'draft' | 'sent' | 'accepted' | 'declined'}
+ */
+export function normalizeApiQuoteStatus(raw) {
+  const value = String(raw ?? '')
+    .trim()
+    .toLowerCase()
+  return API_QUOTE_STATUSES.has(value) ? value : 'draft'
+}
+
 function applyQuoteQueryParams(
   url,
   {
@@ -415,6 +429,97 @@ export function buildPortalFromQuote({
     return withDepositMarked(project, now, { signerName })
   }
   return accepted ? withQuoteAcceptance(project, now, { signerName }) : project
+}
+
+/**
+ * Overlay live-API quote status onto portal milestones and next action.
+ * Local / zero-config quote portals stay unchanged when `liveApi` is false.
+ * @param {object} project
+ * @param {unknown} status
+ * @param {Date} [now]
+ */
+export function applyApiQuoteStatus(project, status, now = new Date()) {
+  if (!project || project.source !== 'quote' || !project.liveApi) return project
+  const quoteStatus = normalizeApiQuoteStatus(status)
+  const today = isoDate(now)
+  const stamped = { ...project, quoteStatus }
+
+  if (quoteStatus === 'declined') {
+    return {
+      ...stamped,
+      accepted: false,
+      depositSent: false,
+      status: 'declined',
+      milestones: stamped.milestones.map((milestone) =>
+        milestone.id === 'discovery'
+          ? { ...milestone, status: 'complete' }
+          : { ...milestone, status: 'upcoming' }
+      ),
+      nextAction: {
+        owner: { en: 'Client', zh: '客户' },
+        due: isoDate(addUtcDays(now, 7)),
+        text: {
+          en: 'This quote was declined. Contact PixelLayer if you still want to proceed.',
+          zh: '此报价已被拒绝。如仍希望继续，请联系 PixelLayer。',
+        },
+      },
+      updates: [
+        {
+          date: today,
+          author: 'PixelLayer',
+          body: {
+            en: 'Quote marked declined. Portal progress is paused until a new scope is agreed.',
+            zh: '报价已标记为拒绝。门户进度暂停，直至确认新的范围。',
+          },
+        },
+        ...(stamped.updates || []),
+      ],
+    }
+  }
+
+  if (quoteStatus === 'accepted') {
+    const acceptedProject = stamped.accepted
+      ? stamped
+      : withQuoteAcceptance(stamped, now)
+    return { ...acceptedProject, quoteStatus }
+  }
+
+  if (quoteStatus === 'sent' && !stamped.accepted) {
+    return {
+      ...stamped,
+      status: 'sent',
+      milestones: stamped.milestones.map((milestone) => {
+        if (milestone.id === 'discovery') {
+          return { ...milestone, status: 'complete' }
+        }
+        if (milestone.id === 'design') {
+          return { ...milestone, status: 'current' }
+        }
+        return { ...milestone, status: 'upcoming' }
+      }),
+      nextAction: {
+        owner: { en: 'Client', zh: '客户' },
+        due: isoDate(addUtcDays(now, 3)),
+        text: {
+          en: `Quote sent. Review the SOW and accept this scope, then pay the $${Number(stamped.deposit).toLocaleString()} USD deposit to kickoff.`,
+          zh: `报价已发送。请审阅 SOW 并接受此范围，随后支付 $${Number(stamped.deposit).toLocaleString()} USD 定金即可开工。`,
+        },
+      },
+      updates: [
+        {
+          date: today,
+          author: 'PixelLayer',
+          body: {
+            en: 'Quote sent to the client. Waiting for written acceptance.',
+            zh: '报价已发送给客户。等待书面确认。',
+          },
+        },
+        ...(stamped.updates || []),
+      ],
+    }
+  }
+
+  return { ...stamped, status: stamped.status || 'draft' }
 }
 
 export function withQuoteAcceptance(project, now = new Date(), details = {}) {

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import ClientPortal from './ClientPortal'
 import { calculatePortalProgress, portalDemo } from '../data/clientPortalDemo'
 import { buildPortalFromQuote } from '../utils/portalFromQuote'
+import { buildPortalFromApiQuote } from '../utils/portalLive'
 import { acceptQuote, PORTAL_ACCEPT_KEY } from '../utils/portalAcceptStore'
 import { openSowPrintWindow } from '../utils/sowGenerator'
 import { openDepositInvoiceWindow } from '../utils/invoiceGenerator'
@@ -252,6 +253,86 @@ describe('ClientPortal', () => {
     expect(
       await screen.findByRole('button', { name: '复制失败' })
     ).toBeInTheDocument()
+  })
+
+  it('shows sent live quotes at design-current progress', () => {
+    const sent = buildPortalFromApiQuote({
+      id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+      projectType: 'landing',
+      addOnIds: [],
+      extraSections: '0',
+      min: 800,
+      max: 1200,
+      status: 'sent',
+      quoteRef: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+    })
+    render(<ClientPortal lang="en" project={sent} />)
+    expect(screen.getByText('Quote: Sent')).toBeInTheDocument()
+    expect(
+      screen.getByRole('progressbar', { name: /overall progress: 30%/i })
+    ).toHaveAttribute('aria-valuenow', '30')
+  })
+
+  it('treats accepted live quotes as already signed', () => {
+    const accepted = buildPortalFromApiQuote({
+      id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+      projectType: 'landing',
+      addOnIds: [],
+      extraSections: '0',
+      min: 800,
+      max: 1200,
+      status: 'accepted',
+      quoteRef: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+    })
+    render(<ClientPortal lang="en" project={accepted} />)
+    expect(screen.getByText('Quote: Accepted')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /Scope accepted/i })
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('progressbar', { name: /overall progress: 50%/i })
+    ).toHaveAttribute('aria-valuenow', '50')
+  })
+
+  it('hides accept on declined live quotes', () => {
+    const declined = buildPortalFromApiQuote({
+      id: 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+      projectType: 'landing',
+      addOnIds: [],
+      extraSections: '0',
+      min: 800,
+      max: 1200,
+      status: 'declined',
+      quoteRef: 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+    })
+    render(<ClientPortal lang="zh" project={declined} />)
+    expect(screen.getByText('报价：已拒绝')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /接受此范围|范围已接受/ })
+    ).not.toBeInTheDocument()
+    expect(screen.getByText(/此报价已被拒绝/)).toBeInTheDocument()
+  })
+
+  it('ignores a stored browser accept when the live quote is declined', () => {
+    const quoteRef = 'cccccccc-cccc-4ccc-8ddd-eeeeeeeeeeee'
+    acceptQuote(quoteRef)
+    const declined = buildPortalFromApiQuote({
+      id: quoteRef,
+      projectType: 'landing',
+      addOnIds: [],
+      extraSections: '0',
+      min: 800,
+      max: 1200,
+      status: 'declined',
+      quoteRef,
+    })
+    render(<ClientPortal lang="en" project={declined} />)
+    expect(screen.getByText('Quote: Declined')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', {
+        name: /Accept this scope|Scope accepted/i,
+      })
+    ).not.toBeInTheDocument()
   })
 })
 

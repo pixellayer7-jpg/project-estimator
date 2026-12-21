@@ -151,6 +151,53 @@ describe('App', () => {
     )
   })
 
+  it('drives live portal progress from API quote status', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    const loadId = 'aaaaaaaa-bbbb-4ccc-8aaa-eeeeeeeeeeee'
+    window.history.replaceState({}, '', `/?portal=quote&ref=${loadId}`)
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          id: loadId,
+          projectType: 'website',
+          addOnIds: ['i18n'],
+          extraSections: '2',
+          min: 2100,
+          max: 3600,
+          lang: 'en',
+          quoteRef: loadId,
+          status: 'sent',
+        }),
+    })
+    render(<App />)
+    expect(await screen.findByText(/Live quote \(API\)/i)).toBeInTheDocument()
+    expect(screen.getByText('Quote: Sent')).toBeInTheDocument()
+    expect(
+      screen.getByRole('progressbar', { name: /overall progress: 30%/i })
+    ).toHaveAttribute('aria-valuenow', '30')
+  })
+
+  it('keeps zero-config portal progress static without a live API', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/?portal=quote&type=website&addons=i18n&extra=2&ref=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+    )
+    render(<App />)
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Company / Agency Website',
+      })
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Quote:/i)).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('progressbar', { name: /overall progress: 20%/i })
+    ).toHaveAttribute('aria-valuenow', '20')
+  })
+
   it('falls back to URL quote when live portal API fails', async () => {
     vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
     const loadId = 'aaaaaaaa-bbbb-4ccc-8bbb-eeeeeeeeeeee'

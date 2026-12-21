@@ -62,8 +62,9 @@ export default function ClientPortal({ lang, project = portalDemo }) {
   const en = lang === 'en'
   const quoteRef = project.quotePayload?.quoteRef
   const stored = quoteRef ? getQuoteAcceptance(quoteRef) : null
+  const declined = project.quoteStatus === 'declined'
   const [accepted, setAccepted] = useState(() =>
-    Boolean(project.accepted || stored?.acceptedAt)
+    Boolean(!declined && (project.accepted || stored?.acceptedAt))
   )
   const [depositSent, setDepositSent] = useState(() =>
     Boolean(stored?.depositMarkedAt)
@@ -78,6 +79,7 @@ export default function ClientPortal({ lang, project = portalDemo }) {
 
   const live = useMemo(() => {
     if (project.source !== 'quote') return project
+    if (project.quoteStatus === 'declined') return project
     if (kickoffDone) return withKickoffComplete(project)
     if (depositSent) return withDepositMarked(project)
     return accepted ? withQuoteAcceptance(project) : project
@@ -123,8 +125,14 @@ export default function ClientPortal({ lang, project = portalDemo }) {
         copy: 'Copy share link',
         copied: 'Link copied',
         copyFail: 'Copy failed',
+        quoteStatus: {
+          draft: 'Quote: Draft',
+          sent: 'Quote: Sent',
+          accepted: 'Quote: Accepted',
+          declined: 'Quote: Declined',
+        },
         notice: live.liveApi
-          ? 'Loaded from your saved estimator-api quote. Accept / deposit stay in this browser only.'
+          ? 'Loaded from your saved estimator-api quote. Progress follows the quote status. Accept / deposit stay in this browser only.'
           : live.source === 'quote'
             ? 'Generated from the public calculator — indicative until SOW is signed. No real client records are stored on a server.'
             : 'Representative demo data — no real client information is displayed.',
@@ -165,8 +173,14 @@ export default function ClientPortal({ lang, project = portalDemo }) {
         copy: '复制分享链接',
         copied: '链接已复制',
         copyFail: '复制失败',
+        quoteStatus: {
+          draft: '报价：草稿',
+          sent: '报价：已发送',
+          accepted: '报价：已接受',
+          declined: '报价：已拒绝',
+        },
         notice: live.liveApi
-          ? '已从 estimator-api 保存的报价加载。接受范围 / 定金仍仅保存在本浏览器。'
+          ? '已从 estimator-api 保存的报价加载。进度跟随报价状态。接受范围 / 定金仍仅保存在本浏览器。'
           : live.source === 'quote'
             ? '由公开计算器生成 — 签署 SOW 前仅供参考。服务器不存储真实客户记录。'
             : '典型演示数据 — 不展示任何真实客户信息。',
@@ -266,6 +280,11 @@ export default function ClientPortal({ lang, project = portalDemo }) {
       <div className="portal-container">
         <div className="portal-demo-notice" role="note">
           <span className="portal-demo-badge">{t.demo}</span>
+          {live.liveApi && live.quoteStatus ? (
+            <span className="portal-demo-badge portal-quote-status">
+              {t.quoteStatus[live.quoteStatus] || live.quoteStatus}
+            </span>
+          ) : null}
           <span>{t.notice}</span>
         </div>
 
@@ -372,7 +391,7 @@ export default function ClientPortal({ lang, project = portalDemo }) {
                   <dd>{formatDate(live.nextAction.due, lang)}</dd>
                 </div>
               </dl>
-              {live.source === 'quote' ? (
+              {live.source === 'quote' && live.quoteStatus !== 'declined' ? (
                 <>
                   <button
                     type="button"

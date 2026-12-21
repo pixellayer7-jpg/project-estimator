@@ -4,6 +4,22 @@
  */
 export const changelogEntries = [
   {
+    version: '2.12.2',
+    date: '2026-12-20',
+    titleEn: 'Portal progress follows API quote status',
+    titleZh: '门户进度跟随 API 报价状态',
+    highlightsEn: [
+      'When a live quote hydrates, milestones and overall progress follow estimator-api status: draft, sent, accepted, or declined',
+      'Accepted quotes open as already signed; declined quotes pause progress and hide Accept',
+      'Zero-config `?portal=quote` pages keep the previous static/local progress when no API URL is set',
+    ],
+    highlightsZh: [
+      '线上报价回填后，里程碑与整体进度跟随 estimator-api 状态：草稿、已发送、已接受或已拒绝',
+      '已接受的报价打开即视为已签署；已拒绝的报价暂停进度并隐藏接受按钮',
+      '未配置 API 地址时，零配置 `?portal=quote` 仍保持原先的静态/本地进度',
+    ],
+  },
+  {
     version: '2.12.1',
     date: '2026-12-19',
     titleEn: 'Proposal hydrate coverage for CI',

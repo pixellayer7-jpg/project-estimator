@@ -105,6 +105,37 @@ describe('buildPortalFromApiQuote', () => {
     expect(project.accepted).toBe(true)
     expect(project.status).toBe('in-progress')
   })
+
+  it('drives milestones from API quote status', () => {
+    const base = {
+      projectType: 'landing',
+      addOnIds: [],
+      extraSections: '0',
+      quoteRef: QUOTE_ID,
+      min: 800,
+      max: 1200,
+    }
+    const sent = buildPortalFromApiQuote({ ...base, status: 'sent' })
+    expect(sent.quoteStatus).toBe('sent')
+    expect(sent.milestones.find((m) => m.id === 'design')?.status).toBe(
+      'current'
+    )
+
+    const accepted = buildPortalFromApiQuote({ ...base, status: 'accepted' })
+    expect(accepted.accepted).toBe(true)
+    expect(accepted.quoteStatus).toBe('accepted')
+    expect(accepted.milestones.find((m) => m.id === 'build')?.status).toBe(
+      'current'
+    )
+
+    const declined = buildPortalFromApiQuote(
+      { ...base, status: 'declined' },
+      { accepted: true }
+    )
+    expect(declined.accepted).toBe(false)
+    expect(declined.quoteStatus).toBe('declined')
+    expect(declined.status).toBe('declined')
+  })
 })
 
 describe('loadPortalProject', () => {
@@ -158,6 +189,32 @@ describe('loadPortalProject', () => {
     expect(out.lang).toBe('zh')
     expect(out.project.liveApi).toBe(true)
     expect(out.project.quotePayload.min).toBe(5000)
+    expect(out.project.quoteStatus).toBe('draft')
+  })
+
+  it('applies sent status from the live quote row', async () => {
+    const fetchQuote = vi.fn().mockResolvedValue({
+      id: QUOTE_ID,
+      projectType: 'landing',
+      addOnIds: [],
+      extraSections: '0',
+      min: 800,
+      max: 1200,
+      lang: 'en',
+      quoteRef: QUOTE_ID,
+      status: 'sent',
+    })
+    const out = await loadPortalProject({
+      kind: 'quote',
+      search: `?portal=quote&ref=${QUOTE_ID}`,
+      apiBase: 'https://api.test',
+      fetchQuote,
+    })
+    expect(out.status).toBe('live')
+    expect(out.project.quoteStatus).toBe('sent')
+    expect(out.project.milestones.find((m) => m.id === 'design')?.status).toBe(
+      'current'
+    )
   })
 
   it('falls back to URL params when fetch fails', async () => {
