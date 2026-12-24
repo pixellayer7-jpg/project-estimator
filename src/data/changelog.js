@@ -4,6 +4,22 @@
  */
 export const changelogEntries = [
   {
+    version: '2.13.0',
+    date: '2026-12-23',
+    titleEn: 'CRM quote detail drawer',
+    titleZh: 'CRM 报价详情抽屉',
+    highlightsEn: [
+      'Quotes tab **Details** opens a drawer with the quote fields, notes, linked leads, and that quote’s audit events',
+      'Demo `?admin=1` uses seeded audit rows; live mode loads `GET /api/v1/audit?resourceId=` when the token can audit',
+      'Lists stay filterable; Escape, Close, or the backdrop dismisses the drawer',
+    ],
+    highlightsZh: [
+      '报价页的 **详情** 打开抽屉，展示报价字段、备注、关联线索与该报价的审计事件',
+      '演示 `?admin=1` 使用种子审计；线上模式在令牌具备审计权限时请求 `GET /api/v1/audit?resourceId=`',
+      '列表仍可筛选；按 Esc、关闭或点击遮罩可收起抽屉',
+    ],
+  },
+  {
     version: '2.12.2',
     date: '2026-12-20',
     titleEn: 'Portal progress follows API quote status',

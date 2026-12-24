@@ -14,11 +14,16 @@ import {
   buildCalculatorLoadUrl,
   exportCrmResource,
 } from '../utils/quoteApi'
-import { pageDemoAudit } from '../data/crmDemoSeed'
+import { CRM_DEMO_AUDIT_SEED, pageDemoAudit } from '../data/crmDemoSeed'
 import { seriesFromDemoRows } from '../utils/statsSeries'
 import CrmSparkBars from './CrmSparkBars'
+import CrmQuoteDrawer from './CrmQuoteDrawer'
 import { ESTIMATOR_URL } from '../config/site'
-import { indexLeadsByQuoteRef, leadCountForQuote } from '../utils/crmJoin'
+import {
+  indexLeadsByQuoteRef,
+  leadCountForQuote,
+  linkedLeadsForQuote,
+} from '../utils/crmJoin'
 import { downloadBlob, downloadCsv, downloadJson } from '../utils/exportCrm'
 import { buildPortalQuoteUrl, buildProposalUrl } from '../utils/portalFromQuote'
 import {
@@ -190,6 +195,10 @@ export default function CrmAdmin({ lang }) {
     initialDemo ? pageDemoAudit('', 0, PAGE_SIZE).items : []
   )
   const [auditError, setAuditError] = useState('')
+  const [drawerQuote, setDrawerQuote] = useState(null)
+  const [drawerAudits, setDrawerAudits] = useState([])
+  const [drawerAuditError, setDrawerAuditError] = useState('')
+  const [drawerAuditLoadedKey, setDrawerAuditLoadedKey] = useState(null)
   const [seriesGrain, setSeriesGrain] = useState('day')
   const [series, setSeries] = useState(() =>
     initialDemo
@@ -313,6 +322,7 @@ export default function CrmAdmin({ lang }) {
         openCalc: 'Open',
         openPortalRow: 'Portal',
         openProposalRow: 'Proposal',
+        openDetails: 'Details',
         localTitle: 'This browser',
         localHint:
           'Signed proposals from this device appear here — no API required. Download the engagement record for OPT / interview evidence.',
@@ -397,6 +407,7 @@ export default function CrmAdmin({ lang }) {
         openCalc: '打开',
         openPortalRow: '状态页',
         openProposalRow: '提案',
+        openDetails: '详情',
         localTitle: '本浏览器',
         localHint:
           '本机已签署的提案会出现在这里 — 无需 API。可下载合作记录，用于 OPT / 面试证据。',
@@ -613,6 +624,46 @@ export default function CrmAdmin({ lang }) {
     !meKey ||
     resolvedMe == null ||
     Boolean(resolvedMe?.permissions?.write)
+  const canAudit =
+    useDemo ||
+    !meKey ||
+    resolvedMe == null ||
+    Boolean(resolvedMe?.permissions?.audit)
+  const openDrawerQuote = drawerQuote
+    ? quotes.find((row) => row.id === drawerQuote.id) || drawerQuote
+    : null
+  const drawerLeads = openDrawerQuote
+    ? linkedLeadsForQuote(openDrawerQuote, joinLeads)
+    : []
+  const demoDrawerAudits = useMemo(() => {
+    if (!drawerQuote || !useDemo) return []
+    return CRM_DEMO_AUDIT_SEED.filter(
+      (event) => event.resourceId === drawerQuote.id
+    )
+  }, [drawerQuote, useDemo])
+  const drawerAuditKey =
+    drawerQuote && !useDemo && apiBase && token.trim() && canAudit
+      ? `${drawerQuote.id}|${token.trim()}|${lang}`
+      : null
+  const drawerBlockedError =
+    drawerQuote && !useDemo
+      ? !apiBase || !token.trim()
+        ? t.emptyNeedToken
+        : !canAudit
+          ? t.auditForbidden
+          : ''
+      : ''
+  const drawerAuditsReady =
+    Boolean(drawerAuditKey) && drawerAuditLoadedKey === drawerAuditKey
+  const shownDrawerAudits = useDemo
+    ? demoDrawerAudits
+    : drawerAuditsReady
+      ? drawerAudits
+      : []
+  const shownDrawerAuditError =
+    drawerBlockedError || (drawerAuditsReady ? drawerAuditError : '')
+  const shownDrawerAuditLoading =
+    Boolean(drawerAuditKey) && drawerAuditLoadedKey !== drawerAuditKey
 
   useEffect(() => {
     if (!liveKey) return
@@ -1106,6 +1157,66 @@ export default function CrmAdmin({ lang }) {
     }
   }
 
+  function closeQuoteDrawer() {
+    setDrawerQuote(null)
+  }
+
+  useEffect(() => {
+    if (!drawerQuote) return undefined
+    const onKey = (event) => {
+      if (event.key === 'Escape') closeQuoteDrawer()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [drawerQuote])
+
+  useEffect(() => {
+    if (!drawerAuditKey || !drawerQuote) return undefined
+    let active = true
+    listAuditRecent(apiBase, token.trim(), 50, { resourceId: drawerQuote.id })
+      .then((page) => {
+        if (!active) return
+        setDrawerAudits(Array.isArray(page.items) ? page.items : [])
+        setDrawerAuditError('')
+      })
+      .catch((e) => {
+        if (!active) return
+        setDrawerAudits([])
+        setDrawerAuditError(
+          mapLiveError(
+            errorMessage(e),
+            lang === 'en'
+              ? {
+                  unauthorized: 'Unauthorized — check your token.',
+                  forbidden:
+                    'Forbidden — this token cannot perform that action (check role / permissions).',
+                  auditForbidden:
+                    'Forbidden — audit requires an admin token (not crm/readonly).',
+                  networkError:
+                    'Could not reach the API — check the URL, CORS, and your connection.',
+                  serverError: 'API error — try again in a moment.',
+                }
+              : {
+                  unauthorized: '未授权 — 请检查令牌。',
+                  forbidden:
+                    '无权限 — 当前令牌不能执行该操作（请检查角色/权限）。',
+                  auditForbidden:
+                    '无权限 — 审计需要管理员令牌（crm/readonly 不可）。',
+                  networkError: '无法连接 API — 请检查地址、CORS 与网络。',
+                  serverError: 'API 出错 — 请稍后再试。',
+                },
+            { audit: true }
+          )
+        )
+      })
+      .finally(() => {
+        if (active) setDrawerAuditLoadedKey(drawerAuditKey)
+      })
+    return () => {
+      active = false
+    }
+  }, [drawerAuditKey, drawerQuote, apiBase, token, lang])
+
   const calcSiteBase = ESTIMATOR_URL
   const localQuoteRef = loadQuoteRef()
   const localForm = loadEstimatorForm()
@@ -1525,6 +1636,7 @@ export default function CrmAdmin({ lang }) {
                       <th>{t.status}</th>
                       <th>{t.notes}</th>
                       <th>{t.openCalc}</th>
+                      <th>{t.openDetails}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1612,6 +1724,15 @@ export default function CrmAdmin({ lang }) {
                           >
                             {t.openProposalRow}
                           </a>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            onClick={() => setDrawerQuote(row)}
+                          >
+                            {t.openDetails}
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -1908,6 +2029,15 @@ export default function CrmAdmin({ lang }) {
           </>
         ) : null}
       </div>
+      <CrmQuoteDrawer
+        lang={lang}
+        quote={openDrawerQuote}
+        leads={drawerLeads}
+        audits={shownDrawerAudits}
+        auditError={shownDrawerAuditError}
+        auditLoading={shownDrawerAuditLoading}
+        onClose={closeQuoteDrawer}
+      />
     </section>
   )
 }

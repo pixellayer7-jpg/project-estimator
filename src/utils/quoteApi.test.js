@@ -291,6 +291,15 @@ describe('quoteApi CRM endpoints', () => {
       method: 'GET',
     },
     {
+      name: 'listAuditRecent with resourceId',
+      call: (token) =>
+        listAuditRecent(BASE, token, 10, {
+          resourceId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+        }),
+      url: `${BASE}/api/v1/audit?limit=10&resourceId=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee`,
+      method: 'GET',
+    },
+    {
       name: 'getMe',
       call: (token) => getMe(BASE, token),
       url: `${BASE}/api/v1/me`,

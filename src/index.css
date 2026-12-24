@@ -1007,6 +1007,82 @@ input:focus-visible {
   flex-wrap: wrap;
 }
 
+.crm-drawer-root {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.crm-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(2, 6, 23, 0.55);
+  cursor: pointer;
+}
+
+.crm-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(28rem, 100%);
+  height: 100%;
+  overflow: auto;
+  padding: 1.25rem;
+  background: var(--bg-card);
+  border-left: 1px solid var(--border);
+  box-shadow: -12px 0 32px rgba(2, 6, 23, 0.35);
+}
+
+.crm-drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.crm-drawer-head h2,
+.crm-drawer h3 {
+  margin: 0 0 0.65rem;
+}
+
+.crm-drawer-meta {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0 0 1.25rem;
+}
+
+.crm-drawer-meta div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.crm-drawer-meta dt {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.crm-drawer-meta dd {
+  margin: 0;
+}
+
+.crm-drawer-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.25rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.crm-drawer-list li {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
 .crm-stats-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));

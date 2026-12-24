@@ -353,11 +353,12 @@ export async function listAuditRecent(
   limit = 20,
   options = {}
 ) {
-  const { signal, offset = 0, action } = options
+  const { signal, offset = 0, action, resourceId } = options
   const params = new URLSearchParams()
   params.set('limit', String(limit))
   if (offset) params.set('offset', String(offset))
   if (action) params.set('action', String(action))
+  if (resourceId) params.set('resourceId', String(resourceId))
   const url = `${baseUrl}/api/v1/audit?${params}`
   const headers = { Accept: 'application/json' }
   if (token) headers.Authorization = `Bearer ${token}`

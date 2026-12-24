@@ -1924,4 +1924,276 @@ describe('CrmAdmin', () => {
       screen.queryByText(/只读令牌 — 状态与备注仅可查看/)
     ).not.toBeInTheDocument()
   })
+
+  it('opens a demo quote drawer with linked lead and audit', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', '')
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(screen.getByRole('tab', { name: 'Quotes' }))
+    const notes = screen.getByDisplayValue('Waiting on logo assets')
+    const row = notes.closest('tr')
+    await user.click(within(row).getByRole('button', { name: 'Details' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Quote details' })
+    expect(
+      within(dialog).getByText('Waiting on logo assets')
+    ).toBeInTheDocument()
+    expect(within(dialog).getByText('Alex Chen')).toBeInTheDocument()
+    expect(within(dialog).getByText('quote.patch')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('loads live quote audit into the drawer by resourceId', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    sessionStorage.setItem('pixellayer-admin-token', 'dev-token')
+    window.history.replaceState({}, '', '/?admin=1&live=1')
+    const quote = {
+      id: QUOTE_ID,
+      createdAt: '2026-10-01T00:00:00.000Z',
+      projectType: 'website',
+      min: 2100,
+      max: 3400,
+      status: 'sent',
+      notes: 'Call Friday',
+      quoteRef: QUOTE_ID,
+    }
+    globalThis.fetch = vi.fn(async (url) => {
+      const path = String(url)
+      let body = { items: [], total: 0, totalQuotes: 1, totalLeads: 1 }
+      if (path.includes('/me')) {
+        body = {
+          auth: 'bearer',
+          role: 'admin',
+          permissions: { list: true, write: true, backup: true, audit: true },
+        }
+      } else if (path.includes('/quotes')) {
+        body = { items: [quote], total: 1 }
+      } else if (path.includes('/leads')) {
+        body = {
+          items: [
+            {
+              id: '33333333-3333-4333-8333-333333333333',
+              name: 'Riley Live',
+              email: 'riley@example.com',
+              status: 'new',
+              quoteRef: QUOTE_ID,
+              message: 'Need a site',
+            },
+          ],
+          total: 1,
+        }
+      } else if (path.includes('/audit')) {
+        body = {
+          items: [
+            {
+              id: 'aud-live-1',
+              action: 'quote.patch',
+              resourceId: QUOTE_ID,
+              createdAt: '2026-10-02T00:00:00.000Z',
+              detail: { status: 'sent' },
+            },
+          ],
+          total: 1,
+        }
+      }
+      return { ok: true, status: 200, text: async () => JSON.stringify(body) }
+    })
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(await screen.findByRole('tab', { name: 'Quotes' }))
+    await user.click(await screen.findByRole('button', { name: 'Details' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Quote details' })
+    expect(within(dialog).getByText('Call Friday')).toBeInTheDocument()
+    expect(within(dialog).getByText('Riley Live')).toBeInTheDocument()
+    expect(
+      globalThis.fetch.mock.calls.some((call) =>
+        String(call[0]).includes(`resourceId=${QUOTE_ID}`)
+      )
+    ).toBe(true)
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows audit forbidden copy in the live drawer', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    sessionStorage.setItem('pixellayer-admin-token', 'crm-token')
+    window.history.replaceState({}, '', '/?admin=1&live=1')
+    globalThis.fetch = vi.fn(async (url) => {
+      const path = String(url)
+      if (path.includes('/me')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              auth: 'bearer',
+              role: 'crm',
+              permissions: {
+                list: true,
+                write: true,
+                backup: false,
+                audit: false,
+              },
+            }),
+        }
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            items: path.includes('/quotes')
+              ? [
+                  {
+                    id: QUOTE_ID,
+                    createdAt: '2026-10-01T00:00:00.000Z',
+                    projectType: 'landing',
+                    min: 800,
+                    max: 1200,
+                    status: 'draft',
+                  },
+                ]
+              : [],
+            total: 1,
+            totalQuotes: 1,
+            totalLeads: 0,
+          }),
+      }
+    })
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="zh" />)
+    await user.click(await screen.findByRole('tab', { name: '报价' }))
+    await user.click(await screen.findByRole('button', { name: '详情' }))
+    expect(await screen.findByText(/审计需要管理员令牌/)).toBeInTheDocument()
+  })
+
+  it('shows a live drawer audit fetch error', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    sessionStorage.setItem('pixellayer-admin-token', 'dev-token')
+    window.history.replaceState({}, '', '/?admin=1&live=1')
+    globalThis.fetch = vi.fn(async (url) => {
+      const path = String(url)
+      if (path.includes('/audit')) {
+        return {
+          ok: false,
+          status: 500,
+          text: async () => JSON.stringify({ error: 'HTTP 500' }),
+        }
+      }
+      if (path.includes('/me')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              auth: 'bearer',
+              role: 'admin',
+              permissions: {
+                list: true,
+                write: true,
+                backup: true,
+                audit: true,
+              },
+            }),
+        }
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            items: path.includes('/quotes')
+              ? [
+                  {
+                    id: QUOTE_ID,
+                    createdAt: '2026-10-01T00:00:00.000Z',
+                    projectType: 'landing',
+                    min: 800,
+                    max: 1200,
+                    status: 'draft',
+                    notes: 'Need follow-up',
+                  },
+                ]
+              : [],
+            total: 1,
+            totalQuotes: 1,
+            totalLeads: 0,
+          }),
+      }
+    })
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(await screen.findByRole('tab', { name: 'Quotes' }))
+    await user.click(await screen.findByRole('button', { name: 'Details' }))
+    expect(
+      await screen.findByText(/API error — try again in a moment/)
+    ).toBeInTheDocument()
+  })
+
+  it('asks for a token before loading live drawer audit', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', 'https://api.example.com')
+    sessionStorage.setItem('pixellayer-admin-token', 'dev-token')
+    window.history.replaceState({}, '', '/?admin=1&live=1')
+    globalThis.fetch = vi.fn(async (url) => {
+      const path = String(url)
+      if (path.includes('/me')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              auth: 'bearer',
+              role: 'admin',
+              permissions: {
+                list: true,
+                write: true,
+                backup: true,
+                audit: true,
+              },
+            }),
+        }
+      }
+      if (path.includes('/audit')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ items: null, total: 0 }),
+        }
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            items: path.includes('/quotes')
+              ? [
+                  {
+                    id: QUOTE_ID,
+                    createdAt: '2026-10-01T00:00:00.000Z',
+                    projectType: 'landing',
+                    min: 800,
+                    max: 1200,
+                    status: 'draft',
+                  },
+                ]
+              : [],
+            total: 1,
+            totalQuotes: 1,
+            totalLeads: 0,
+          }),
+      }
+    })
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(await screen.findByRole('tab', { name: 'Quotes' }))
+    await user.click(await screen.findByRole('button', { name: 'Details' }))
+    expect(
+      await screen.findByText('No audit events for this quote.')
+    ).toBeInTheDocument()
+    const tokenInput = screen.getByLabelText('Bearer token')
+    await user.clear(tokenInput)
+    expect(
+      await screen.findByText(/Save a Bearer token to load the live pipeline/)
+    ).toBeInTheDocument()
+  })
 })
