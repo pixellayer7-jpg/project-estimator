@@ -38,3 +38,25 @@ for (const [name, path, heading] of PAGES) {
     expect(await seriousViolations(page)).toEqual([])
   })
 }
+
+test('no serious or critical WCAG 2.1 AA violations: CRM quotes', async ({
+  page,
+}) => {
+  await page.goto('/?admin=1')
+  await page.getByRole('tab', { name: /Quotes/ }).click()
+  await expect(
+    page.getByRole('textbox', { name: /Notes a1111111/ })
+  ).toHaveValue('Waiting on logo assets')
+  await page.waitForLoadState('networkidle')
+  expect(await seriousViolations(page)).toEqual([])
+})
+
+test('no serious or critical WCAG 2.1 AA violations: CRM leads', async ({
+  page,
+}) => {
+  await page.goto('/?admin=1')
+  await page.getByRole('tab', { name: /Leads/ }).click()
+  await expect(page.getByText('Alex Chen')).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  expect(await seriousViolations(page)).toEqual([])
+})

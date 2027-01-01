@@ -4,6 +4,22 @@
  */
 export const changelogEntries = [
   {
+    version: '2.13.1',
+    date: '2026-12-31',
+    titleEn: 'Readable CRM fields and a wider quotes layout',
+    titleZh: 'CRM 字段可读，报价布局加宽',
+    highlightsEn: [
+      'Notes, search, and date filters use the dark theme so typed text stays readable',
+      'CRM admin uses a wider layout; Quotes **Details** sits next to the quote ID',
+      'Demo `?admin=1` still works without API secrets',
+    ],
+    highlightsZh: [
+      '备注、搜索与日期筛选使用深色主题，输入内容保持可读',
+      'CRM 管理页加宽布局；报价 **详情** 放在报价编号旁',
+      '演示 `?admin=1` 仍无需 API 密钥即可使用',
+    ],
+  },
+  {
     version: '2.13.0',
     date: '2026-12-23',
     titleEn: 'CRM quote detail drawer',

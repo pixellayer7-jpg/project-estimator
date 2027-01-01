@@ -109,6 +109,10 @@ input:focus-visible {
   padding: 0 1.5rem;
 }
 
+.crm-admin .container {
+  max-width: 1120px;
+}
+
 .section-title {
   font-size: 1.75rem;
   font-weight: 700;
@@ -954,15 +958,21 @@ input:focus-visible {
 
 .crm-admin-filter select {
   min-width: 8rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
 }
 
 .crm-admin-filter input[type='date'] {
   min-width: 9.5rem;
   padding: 0.35rem 0.45rem;
-  border: 1px solid var(--border, #c8c8c8);
+  border: 1px solid var(--border);
   border-radius: 0.35rem;
-  background: var(--surface, #fff);
-  color: inherit;
+  background: var(--bg);
+  color: var(--text);
   font: inherit;
 }
 
@@ -970,11 +980,16 @@ input:focus-visible {
   min-width: 12rem;
   max-width: 18rem;
   padding: 0.35rem 0.55rem;
-  border: 1px solid var(--border, #c8c8c8);
+  border: 1px solid var(--border);
   border-radius: 0.35rem;
-  background: var(--surface, #fff);
-  color: inherit;
+  background: var(--bg);
+  color: var(--text);
   font: inherit;
+}
+
+.crm-admin-search input[type='search']::placeholder,
+.crm-admin-notes::placeholder {
+  color: var(--text-muted);
 }
 
 .crm-admin-notes {
@@ -984,12 +999,24 @@ input:focus-visible {
   max-width: 16rem;
   min-height: 2.5rem;
   padding: 0.35rem 0.45rem;
-  border: 1px solid var(--border, #c8c8c8);
+  border: 1px solid var(--border);
   border-radius: 0.35rem;
-  background: var(--surface, #fff);
-  color: inherit;
+  background: var(--bg);
+  color: var(--text);
   font: inherit;
   resize: vertical;
+}
+
+.crm-admin-id-cell {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+}
+
+.crm-admin-details {
+  min-height: 32px;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.8rem;
 }
 
 .crm-admin-pager {

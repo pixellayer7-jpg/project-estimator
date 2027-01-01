@@ -1925,6 +1925,24 @@ describe('CrmAdmin', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('places quote Details next to the quote id', async () => {
+    vi.stubEnv('VITE_QUOTE_API_URL', '')
+    const user = userEvent.setup()
+    render(<CrmAdmin lang="en" />)
+    await user.click(screen.getByRole('tab', { name: 'Quotes' }))
+    const table = screen.getByRole('table')
+    expect(
+      within(table).queryByRole('columnheader', { name: 'Details' })
+    ).not.toBeInTheDocument()
+    const notes = screen.getByDisplayValue('Waiting on logo assets')
+    const row = notes.closest('tr')
+    const idCell = row.querySelector('td')
+    expect(
+      within(idCell).getByRole('button', { name: 'Details' })
+    ).toBeInTheDocument()
+    expect(within(idCell).getByText(/a1111111/i)).toBeInTheDocument()
+  })
+
   it('opens a demo quote drawer with linked lead and audit', async () => {
     vi.stubEnv('VITE_QUOTE_API_URL', '')
     const user = userEvent.setup()

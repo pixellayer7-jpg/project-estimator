@@ -1636,7 +1636,6 @@ export default function CrmAdmin({ lang }) {
                       <th>{t.status}</th>
                       <th>{t.notes}</th>
                       <th>{t.openCalc}</th>
-                      <th>{t.openDetails}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1646,9 +1645,18 @@ export default function CrmAdmin({ lang }) {
                           <time dateTime={row.createdAt}>
                             {new Date(row.createdAt).toLocaleString()}
                           </time>
-                          <code className="crm-admin-id">
-                            {row.id.slice(0, 8)}…
-                          </code>
+                          <div className="crm-admin-id-cell">
+                            <code className="crm-admin-id">
+                              {row.id.slice(0, 8)}…
+                            </code>
+                            <button
+                              type="button"
+                              className="btn btn-outline crm-admin-details"
+                              onClick={() => setDrawerQuote(row)}
+                            >
+                              {t.openDetails}
+                            </button>
+                          </div>
                         </td>
                         <td>{row.projectType}</td>
                         <td>
@@ -1724,15 +1732,6 @@ export default function CrmAdmin({ lang }) {
                           >
                             {t.openProposalRow}
                           </a>
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            className="btn btn-outline"
-                            onClick={() => setDrawerQuote(row)}
-                          >
-                            {t.openDetails}
-                          </button>
                         </td>
                       </tr>
                     ))}

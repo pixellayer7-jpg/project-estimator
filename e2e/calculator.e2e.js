@@ -67,6 +67,13 @@ test('quote → proposal → typed acceptance → CRM shows the signer', async (
 test('CRM admin works offline with demo data', async ({ page }) => {
   await page.goto('/?admin=1')
   await expect(page.getByText('Demo data')).toBeVisible()
+  await page.getByRole('tab', { name: /Quotes/ }).click()
+  await expect(
+    page.getByRole('textbox', { name: /Notes a1111111/ })
+  ).toHaveValue('Waiting on logo assets')
+  await expect(
+    page.getByRole('button', { name: 'Details' }).first()
+  ).toBeVisible()
   await page.getByRole('tab', { name: /Leads/ }).click()
   await expect(page.getByText('Alex Chen')).toBeVisible()
 })
